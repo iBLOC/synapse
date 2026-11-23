@@ -212,6 +212,10 @@ pub(crate) mod glob;
 /// `audio` / `video` / `pdf`）。
 #[cfg(not(target_arch = "wasm32"))]
 pub mod input_modalities;
+/// **出厂「模型 → 内置音色」清单** —— 每一枚 id 都有探针出处（2026-11-21）。
+/// 端脑的 capability-catalog 用它给界面填音色下拉的候选。
+#[cfg(not(target_arch = "wasm32"))]
+pub mod voices;
 
 pub use registry::{ProviderConfig, ProviderRegistry};
 pub use retry::{BackoffConfig, RetryMode, RetryPolicy};
