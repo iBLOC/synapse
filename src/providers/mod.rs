@@ -46,6 +46,28 @@ pub trait LLMProvider: Send + Sync {
     ) -> LLMResult<Box<dyn Stream<Item = LLMResult<Message>> + Send>>;
 
     async fn embeddings(&self, texts: Vec<String>) -> LLMResult<Vec<Vec<f32>>>;
+
+    /// 用**指定的**模型算向量。
+    ///
+    /// ⚠️ **为什么要有这一条**（2026-11-23）：此前 [LLMProvider::embeddings]
+    /// 在 OpenAI 那一族里**把模型名写死**（`text-embedding-3-small`）⇒ ⇒
+    /// 「用户在界面上选的那枚向量模型」**永远到不了**这一步 ⇒ ⇒
+    /// 界面上的下拉**存得进去、没人用**（失败长得像成功）。
+    ///
+    /// ⚠️ **默认实现不许假装用了那个模型** —— 它必须**真的**把那枚模型发出去
+    /// ⇒ ⇒ 默默回落到默认模型算出来 ⇒ ⇒ 「选了 A、实际用的是 B」。
+    /// ⇒ ⇒ 默认实现**报错**（而不是静默换模型）。
+    async fn embeddings_with_model(
+        &self,
+        model: &str,
+        texts: Vec<String>,
+    ) -> LLMResult<Vec<Vec<f32>>> {
+        let _ = (model, texts);
+        Err(LLMError::Api(format!(
+            "{} does not support choosing the embedding model",
+            self.provider_name()
+        )))
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -212,6 +234,12 @@ pub(crate) mod glob;
 /// `audio` / `video` / `pdf`）。
 #[cfg(not(target_arch = "wasm32"))]
 pub mod input_modalities;
+/// **出厂「模型 → 形态」判定** —— **由输入模态推出来**（不是另一张表）。
+///
+/// ⚠️ 「能不能看图」的真源是**输入模态** ⇒ ⇒ 形态必须是模态的**函数**
+/// ⇒ ⇒ 另开一张 vlm 名录 ⇒ ⇒ 两份真相 ⇒ ⇒ 必然漂。
+#[cfg(not(target_arch = "wasm32"))]
+pub mod model_class;
 /// **出厂「模型 → 内置音色」清单** —— 每一枚 id 都有探针出处（2026-11-21）。
 /// 端脑的 capability-catalog 用它给界面填音色下拉的候选。
 #[cfg(not(target_arch = "wasm32"))]

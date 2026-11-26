@@ -3868,6 +3868,7 @@ dependencies = [
  "serde_json",
  "serde_yaml",
  "sha2",
+ "synapse-modalities",
  "synapse-privacy",
  "tempfile",
  "thiserror 1.0.69",
@@ -3887,6 +3888,10 @@ dependencies = [
  "wat",
  "ziti-v2",
 ]
+
+[[package]]
+name = "synapse-modalities"
+version = "0.1.0"
 
 [[package]]
 name = "synapse-privacy"

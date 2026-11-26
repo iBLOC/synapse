@@ -3,11 +3,26 @@ use serde::{Deserialize, Serialize};
 
 use super::{ChatOptions, Content, ContentPart, LLMError, LLMProvider, LLMResult, Message, Stream};
 
+/// **向量模型的兜底名**（此前写死在请求体里的那枚）。
+///
+/// ⚠️ 它只是**兜底** —— 「用哪枚向量模型」由 [OpenAIProvider::with_embedding_model]
+/// 决定 ⇒ ⇒ 这一枚**不许**再被当成「唯一的那枚」。
+pub const DEFAULT_EMBEDDING_MODEL: &str = "text-embedding-3-small";
+
 pub struct OpenAIProvider {
     client: reqwest::Client,
     api_key: String,
     base_url: String,
     default_model: String,
+    /// **向量模型**（`/v1/embeddings` 请求体里那个 `model` 字段）。
+    ///
+    /// ⚠️ **为什么它不许写死**（2026-11-23）：此前请求体里写的是
+    /// `text-embedding-3-small` ⇒ ⇒ 「用户在界面上选的那枚向量模型」
+    /// **永远到不了**这一步 ⇒ ⇒ 那个下拉**存得进去、没人用**
+    /// （失败长得像成功）。
+    ///
+    /// ⚠️ **这一格只影响 embeddings** —— 对话模型那枚仍是 `default_model`。
+    embedding_model: String,
     /// 额外请求头 —— 「大脑那张面」要的是 **admin token 头**
     /// （`x-admin-token`），而 OpenAI 兼容协议只会发 `Authorization: Bearer`
     /// ⇒ ⇒ 没有这一格，「本地推理由大脑提供」那条路根本走不通（⇒ ⇒ 401）。
@@ -29,6 +44,7 @@ impl OpenAIProvider {
             api_key,
             base_url: "https://api.openai.com/v1".to_string(),
             default_model: "gpt-4o".to_string(),
+            embedding_model: DEFAULT_EMBEDDING_MODEL.to_string(),
             extra_headers: Vec::new(),
         }
     }
@@ -40,6 +56,18 @@ impl OpenAIProvider {
 
     pub fn with_model(mut self, model: impl Into<String>) -> Self {
         self.default_model = model.into();
+        self
+    }
+
+    /// **指定向量模型**（`/v1/embeddings` 请求体里那个 `model` 字段）。
+    ///
+    /// ⚠️ 这一格是「**用哪枚向量模型**」这件事**唯一的落点** ⇒ ⇒
+    /// 端脑把「界面上选的那枚」递进来，海马体那边**真的用那一枚**算向量。
+    pub fn with_embedding_model(mut self, model: impl Into<String>) -> Self {
+        let model = model.into();
+        if !model.trim().is_empty() {
+            self.embedding_model = model;
+        }
         self
     }
 
@@ -61,6 +89,7 @@ impl OpenAIProvider {
             api_key: std::env::var("OPENAI_API_KEY").unwrap_or_else(|_| "no-key".into()),
             base_url: base_url.into(),
             default_model: model.into(),
+            embedding_model: DEFAULT_EMBEDDING_MODEL.to_string(),
             extra_headers: Vec::new(),
         }
     }
@@ -217,9 +246,26 @@ impl LLMProvider for OpenAIProvider {
     }
 
     async fn embeddings(&self, texts: Vec<String>) -> LLMResult<Vec<Vec<f32>>> {
+        let model = self.embedding_model.clone();
+        self.embeddings_with_model(&model, texts).await
+    }
+
+    /// ⚠️ **真的把那枚模型发出去**（不是「默默用默认模型」）——
+    /// 「选了 A、实际用的是 B」那一族在协议层就被堵住。
+    async fn embeddings_with_model(
+        &self,
+        model: &str,
+        texts: Vec<String>,
+    ) -> LLMResult<Vec<Vec<f32>>> {
+        // ⚠️ **空模型名 ⇒ 回落这一族自己的兜底**（不是空串 ⇒ ⇒ 上游会拒）。
+        let model = if model.trim().is_empty() {
+            self.embedding_model.clone()
+        } else {
+            model.trim().to_string()
+        };
         let request = serde_json::json!({
             "input": texts,
-            "model": "text-embedding-3-small",
+            "model": model,
         });
 
         let response = self
@@ -311,6 +357,82 @@ struct OpenAIEmbedding {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// ⚠️ **「用哪枚向量模型」必须真的发出去**（2026-11-23）——
+    /// 此前请求体里**写死** `text-embedding-3-small` ⇒ ⇒ 界面上选的那枚
+    /// **永远到不了**这一步 ⇒ ⇒ 那个下拉**存得进去、没人用**。
+    ///
+    /// ⚠️ **起一条真的回环口把它抓下来**（不 mock provider ⇒ ⇒ 断言的是
+    /// **真的发出去的那一份**）—— 否则这条判据会绿成假象。
+    #[tokio::test]
+    async fn the_chosen_embedding_model_really_goes_out_on_the_wire() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind loopback");
+        let addr = listener.local_addr().expect("addr");
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            use std::io::{Read, Write};
+            if let Ok((mut sock, _)) = listener.accept() {
+                let mut buf = vec![0u8; 8192];
+                let n = sock.read(&mut buf).unwrap_or(0);
+                let _ = tx.send(String::from_utf8_lossy(&buf[..n]).to_string());
+                let _ = sock.write_all(
+                    b"HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 2\r\n\r\n[]",
+                );
+                let _ = sock.flush();
+            }
+        });
+
+        let provider = OpenAIProvider::new(String::new())
+            .with_base_url(format!("http://{addr}/v1"))
+            .with_embedding_model("bge-base-en-v1.5");
+        let _ = provider
+            .embeddings_with_model("bge-base-en-v1.5", vec!["hi".to_string()])
+            .await;
+
+        let raw = rx
+            .recv_timeout(std::time::Duration::from_secs(5))
+            .expect("captured request");
+        assert!(
+            raw.contains("bge-base-en-v1.5"),
+            "the chosen embedding model must be on the wire: {raw}"
+        );
+        // ⚠️ **负控**：那一枚**写死的兜底**不许混进来（它就是「默默换模型」）。
+        assert!(
+            !raw.contains(DEFAULT_EMBEDDING_MODEL),
+            "the hard-coded fallback model must not be used when a model was chosen: {raw}"
+        );
+    }
+
+    /// ⚠️ **没指定 ⇒ 回落这一族的兜底**（不是空串 ⇒ ⇒ 上游会拒）。
+    #[tokio::test]
+    async fn an_empty_embedding_model_falls_back_to_the_default() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind loopback");
+        let addr = listener.local_addr().expect("addr");
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            use std::io::{Read, Write};
+            if let Ok((mut sock, _)) = listener.accept() {
+                let mut buf = vec![0u8; 8192];
+                let n = sock.read(&mut buf).unwrap_or(0);
+                let _ = tx.send(String::from_utf8_lossy(&buf[..n]).to_string());
+                let _ = sock.write_all(
+                    b"HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 2\r\n\r\n[]",
+                );
+                let _ = sock.flush();
+            }
+        });
+
+        let provider = OpenAIProvider::new(String::new()).with_base_url(format!("http://{addr}/v1"));
+        let _ = provider.embeddings_with_model("  ", vec!["hi".to_string()]).await;
+
+        let raw = rx
+            .recv_timeout(std::time::Duration::from_secs(5))
+            .expect("captured request");
+        assert!(
+            raw.contains(DEFAULT_EMBEDDING_MODEL),
+            "an empty model must fall back to the default: {raw}"
+        );
+    }
 
     #[test]
     fn deserialize_tool_call_response() {

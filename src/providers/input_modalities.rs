@@ -37,11 +37,14 @@
 
 use super::glob::matches;
 
-/// **输入模态词表** —— 两端共用的**唯一**词表。
+/// **输入模态词表 ＋ 归一** —— **下沉到 `synapse-modalities` 小 crate**（2026-11-24）。
 ///
-/// ⚠️ `pdf` = 文档类输入（PDF / 文件）。上游若只说 `file` ⇒ 归到 `pdf`
-/// （本词表里唯一的文档类）。
-pub const INPUT_MODALITIES: &[&str] = &["text", "image", "audio", "video", "pdf"];
+/// ⚠️ **为什么下沉**：neuron 也要用它（`/v1/models` 出仓要 canonical 词）⇒ ⇒ 而
+/// neuron **依赖不了** synapse 主 crate（拉进来就是整个运行时）⇒ ⇒ 词表与归一
+/// 住在**小 crate** 里 ⇒ ⇒ 三个仓引**同一份** ⇒ ⇒ **归一只有一处**（这一族的
+/// 老规矩不许破）⇒ ⇒ 而本仓的公开路径**一个字没变**（`synapse::providers::
+/// input_modalities::normalize_modality` 照旧能用 ⇒ ⇒ 调用方零改动）。
+pub use synapse_modalities::{normalize_modality, INPUT_MODALITIES};
 
 /// 一条「模型 id 模式 → 输入模态」规则。
 #[derive(Clone, Copy)]
@@ -89,8 +92,22 @@ const DOC_MINIMAX_IMAGE: &str = "https://platform.minimaxi.com/docs/guides/image
 const DOC_MINIMAX_TTS: &str = "https://platform.minimaxi.com/docs/guides/speech-t2a-websocket.md";
 const DOC_MINIMAX_ASR: &str = "https://platform.minimaxi.com/docs/guides/speech-to-text.md";
 const DOC_MISTRAL: &str = "https://docs.mistral.ai/getting-started/models/models_overview/";
+/// ⚠️ **小米 MiMo 的模型总表**（官方「Models」页）—— 那页逐字写着
+/// `mimo-v2.6-pro` / `mimo-v2.6-flash` / `mimo-v2.6-pro-ultraspeed`
+/// 的能力是 **"Full-modal Understanding"**（全模态理解）⇒ ⇒ 那三枚**吃**
+/// 文本 / 图片 / 音频 / 视频。
+const DOC_MIMO_MODELS: &str = "https://mimo.mi.com/static/docs/quick-start/summary/model.md";
+/// ⚠️ **Microsoft Mage-VL 的官方模型卡**（HuggingFace）—— 那张卡逐字写着
+/// `pipeline_tag: image-text-to-text`、tags 含 `video-understanding`，正文逐字
+/// 「for **image and video** understanding」⇒ ⇒ 文本 + 图片 + 视频。
+const DOC_MAGE_VL: &str = "https://huggingface.co/microsoft/Mage-VL";
+/// ⚠️ **Tencent WeVisOne-VL 的官方模型卡**（HuggingFace）—— 那张卡逐字写着
+/// `pipeline_tag: image-text-to-text`，正文逐字「currently targets single-turn
+/// image perception (video grids are rejected by the pixel decoder)」⇒ ⇒
+/// 文本 + 图片（**不吃视频**）。
+const DOC_WEVISONONE_VL: &str = "https://huggingface.co/tencent/WeVisOne-VL-2B";
 
-/// 声明顺序**不重要**（运行时按长度降序）；分七段读：OpenAI → Anthropic →
+/// 声明顺序**不重要**（运行时按长度降序）；分八段读：OpenAI → Anthropic →
 /// Google → xAI → 阿里百炼 → Kimi → MiniMax → Mistral。
 pub static RULES: &[InputModalityRule] = &[
     // ── OpenAI ──────────────────────────────────────────────────────────
@@ -215,6 +232,51 @@ pub static RULES: &[InputModalityRule] = &[
     // ⚠️ **语音识别**吃音频（官方 speech-to-text 页逐字：「MiniMax ASR 将
     // **音频**转写为文本」）。
     rule("*asr-*", &["audio"], DOC_MINIMAX_ASR),
+    // ── 小米 MiMo ────────────────────────────────────────────────────────
+    // ⚠️ **全模态对话族**（官方「Models」页逐字：这三枚的能力是
+    // **"Full-modal Understanding"** ⇒ ⇒ 文本 / 图片 / 音频 / 视频**都吃**）⇒ ⇒
+    // 此前本表**没有 mimo 任何一条** ⇒ ⇒ MiMo 落兜底 `text` ⇒ ⇒ 界面上
+    // 它被画成**纯文本模型** ⇒ ⇒ 用户传图直接 400（失败长得像成功）。
+    //
+    // ⚠️ 模式只认 **v2.6** —— v2.5 那一族是**语音**（asr / tts）⇒ ⇒ 下面两条
+    // 单独登记（它们不吃同一份模态：识别吃音频、合成吃文本）。
+    rule(
+        "*mimo-v2.6*",
+        &["text", "image", "audio", "video"],
+        DOC_MIMO_MODELS,
+    ),
+    // ⚠️ **语音合成吃文本**（官方「Models」页逐字：`mimo-v2.5-tts` 的能力是
+    // "Speech Synthesis"）⇒ ⇒ 它的**输入**是文本（输出才是音频）。
+    rule("*mimo-v2.5-tts*", &["text"], DOC_MIMO_MODELS),
+    // ⚠️ **语音识别吃音频**（官方「Models」页逐字：`mimo-v2.5-asr` 的能力是
+    // "Speech Recognition"）⇒ ⇒ 输入是音频。
+    //
+    // ⚠️ **此前它落兜底 `text`** —— 「识别模型只吃文本」＝ 给用户一个必然
+    // 报错的输入框（失败长得像成功）。
+    rule("*mimo-v2.5-asr*", &["audio"], DOC_MIMO_MODELS),
+    // ── 本机内置模型（neuron 内置目录那一族）───────────────────────────
+    // ⚠️ **为什么本地模型也要进「出厂清单」** —— 这张表是**产品知识**
+    // （随版本走），而端脑读面的模态来源是「上游 → 出厂清单 → 兜底 text」
+    // ⇒ ⇒ **neuron 内置目录不报模态**（它的能力目录用的是另一套枚举词
+    // `ImageInput`/`TextInput`）⇒ ⇒ 本地模型过去**一条都落兜底 text**
+    // ⇒ ⇒ 形态落 `llm` ⇒ ⇒ **本机明明有能看图的模型，枕叶那一档看不见它**。
+    //
+    // ⚠️ **Mage-VL 的模态逐字取自官方模型卡**（huggingface.co/microsoft/Mage-VL
+    // 的 raw README）：front-matter 逐字 `pipeline_tag: image-text-to-text`、
+    // tags 逐字含 `video-understanding`；正文逐字「for **image and video**
+    // understanding」，以及「a unified interface for **images, short/long/
+    // ultra-long video**, and streaming」⇒ ⇒ 吃**文本 + 图片 + 视频**
+    // ⇒ ⇒ 形态 `vlm`（**不吃音频** ⇒ ⇒ 不是 `vslm`）。
+    rule("*mage-vl*", &["text", "image", "video"], DOC_MAGE_VL),
+    // ⚠️ **WeVisOne-VL 的模态逐字取自官方模型卡**（huggingface.co/tencent/
+    // WeVisOne-VL-2B 的 raw README）：front-matter 逐字 `pipeline_tag:
+    // image-text-to-text`；正文逐字「currently targets **single-turn image
+    // perception** (video grids are rejected by the pixel decoder)」⇒ ⇒
+    // **只吃文本 + 图片**，**不吃视频**（官方逐字说视频网格被拒）⇒ ⇒ 形态 `vlm`。
+    //
+    // ⚠️ 两枚（`-2B` / `-4B`）**同一条规则**（模型卡逐字相同，只有参数量不同）⇒ ⇒
+    // 一条通配吃两枚（`glob::matches` 是**子串**匹配 ⇒ ⇒ `*wevisone-vl*` 命中两枚）。
+    rule("*wevisone-vl*", &["text", "image"], DOC_WEVISONONE_VL),
     // ── Mistral ─────────────────────────────────────────────────────────
     // ⚠️ 官方模型总览页逐字：Pixtral Large「offering best-in-class **text and
     // vision** capabilities」；Mistral Small 同款描述。
@@ -263,23 +325,6 @@ pub fn catalog_input_modalities_doc(model_id: &str) -> Option<&'static str> {
         .iter()
         .find(|r| matches(r.pattern, &id))
         .map(|r| r.doc)
-}
-
-/// 上游给的模态词 → 词表里的词（大小写/别名归一）。
-///
-/// `None` ⇒ 不认识的词（`tools` / `function_calling` 这类**不是模态**的词
-/// ⇒ ⇒ 跳过，不当模态）。
-pub fn normalize_modality(raw: &str) -> Option<&'static str> {
-    match raw.trim().to_ascii_lowercase().as_str() {
-        "text" | "txt" | "string" => Some("text"),
-        "image" | "images" | "image_url" => Some("image"),
-        "audio" | "sound" => Some("audio"),
-        "video" => Some("video"),
-        // ⚠️ `file` 归 `pdf` —— 本词表里唯一的文档类（OpenRouter 的
-        // `architecture.input_modalities` 用的是 `file`）。
-        "pdf" | "document" | "file" => Some("pdf"),
-        _ => None,
-    }
 }
 
 /// **上游给的输入模态原值** —— 三种已知形状里取**第一个非空的**。
@@ -422,6 +467,91 @@ mod tests {
         assert_eq!(catalog_input_modalities("speech-2.8-hd"), Some(&["text"][..]));
     }
 
+    /// ⚠️ **小米 MiMo 的输入模态**（2026-11-23）—— 官方「Models」页逐字：
+    /// `mimo-v2.6-pro` / `mimo-v2.6-flash` / `mimo-v2.6-pro-ultraspeed`
+    /// 的能力是 **"Full-modal Understanding"** ⇒ ⇒ 那三枚**吃**文本 / 图片 /
+    /// 音频 / 视频 ⇒ ⇒ 此前本表**一条 mimo 都没有** ⇒ ⇒ 它们落兜底 `text`
+    /// ⇒ ⇒ 界面上被画成**纯文本模型**（用户原话：「小米mimo支持文本语音图片
+    /// 视频多模态输入为什么被归为纯文本模型」）。
+    #[test]
+    fn the_mimo_family_lands_on_its_documented_input_modalities() {
+        for id in [
+            "mimo-v2.6-pro",
+            "mimo-v2.6-flash",
+            "mimo-v2.6-pro-ultraspeed",
+        ] {
+            assert_eq!(
+                catalog_input_modalities(id),
+                Some(&["text", "image", "audio", "video"][..]),
+                "input modalities of {id}"
+            );
+        }
+        // ⚠️ **语音那一族不吃同一份模态** —— 识别吃音频、合成吃文本。
+        assert_eq!(
+            catalog_input_modalities("mimo-v2.5-asr"),
+            Some(&["audio"][..])
+        );
+        assert_eq!(
+            catalog_input_modalities("mimo-v2.5-tts"),
+            Some(&["text"][..])
+        );
+        // ⚠️ **负控**：克隆 / 设计那两枚仍是合成档（吃文本）⇒ ⇒ 不许被
+        // 「全模态」那条误吃（它们不吃图）。
+        assert_eq!(
+            catalog_input_modalities("mimo-v2.5-tts-voiceclone"),
+            Some(&["text"][..])
+        );
+        assert_eq!(
+            catalog_input_modalities("mimo-v2.5-tts-voicedesign"),
+            Some(&["text"][..])
+        );
+        // ⚠️ **负控**：已下线的 v2.5 对话族不在全模态那一条里 ⇒ ⇒ 落兜底
+        // （**不知道**）⇒ ⇒ 不许替它编一份。
+        assert_eq!(catalog_input_modalities("mimo-v2.5-pro"), None);
+    }
+
+    /// ⚠️ **本机内置的 VL 对话模型**（2026-11-23）—— 官方模型卡逐字：
+    ///   * `microsoft/Mage-VL` ⇒ 「for **image and video** understanding」⇒ ⇒
+    ///     文本 + 图片 + **视频**（tags 逐字含 `video-understanding`）
+    ///   * `tencent/WeVisOne-VL-2B` / `-4B` ⇒ 「single-turn **image**
+    ///     perception (video grids are rejected)」⇒ ⇒ 文本 + 图片，**不吃视频**
+    ///
+    /// ⚠️ **为什么这一族必须登记** —— 端脑读面的模态来源是
+    /// 「上游 → 出厂清单 → 兜底 text」，而 **neuron 内置目录不报模态**
+    /// ⇒ ⇒ 本地模型过去**一条都落兜底 text** ⇒ ⇒ 形态落 `llm`
+    /// ⇒ ⇒ **本机明明有能看图的模型，枕叶那一档看不见它**（用户原话：
+    /// 「所有支持图片和视频的模型都可以归类为vlm挂给枕叶」）。
+    #[test]
+    fn the_local_vl_families_land_on_their_documented_modalities() {
+        // ⚠️ Mage-VL：吃视频 ⇒ ⇒ 形态 `vlm`（**不是** `vslm` —— 它不吃音频）。
+        assert_eq!(
+            catalog_input_modalities("microsoft/Mage-VL"),
+            Some(&["text", "image", "video"][..]),
+            "input modalities of microsoft/Mage-VL"
+        );
+        // ⚠️ WeVisOne-VL 两枚**同一条规则**（模型卡逐字相同，只有参数量不同）
+        // ⇒ ⇒ 官方逐字说**视频网格被拒** ⇒ ⇒ **不许**给它加 video。
+        for id in ["tencent/WeVisOne-VL-2B", "tencent/WeVisOne-VL-4B"] {
+            assert_eq!(
+                catalog_input_modalities(id),
+                Some(&["text", "image"][..]),
+                "input modalities of {id}"
+            );
+        }
+        // ⚠️ **负控**：这一族不许吃掉纯文本那批本地模型（neuron 内置目录里
+        // 还有一整族纯文本对话模型）⇒ ⇒ 它们必须**继续**落兜底（不知道）。
+        for id in ["minicpm5-1b", "minicpm5-2b", "qwen3-0.6b"] {
+            assert_eq!(
+                catalog_input_modalities(id),
+                None,
+                "纯文本本地模型不该被本地 VL 那条误吃：{id}"
+            );
+        }
+        // ⚠️ **负控**：视频那一族也不许被 Mage-VL 那条误吃（`*mage-vl*` 是
+        // **子串**匹配 ⇒ ⇒ 名字里带 mage-vl 的才命中）。
+        assert_eq!(catalog_input_modalities("gpt-4o"), Some(&["text", "image"][..]));
+    }
+
     /// ⚠️ **没登记的 ⇒ 不许编**（DeepSeek 的官方文档在本机取不到逐字 ⇒ ⇒
     /// 不登记 ⇒ ⇒ 落兜底 text —— 而这恰好是对的那一边）。
     #[test]
@@ -484,17 +614,8 @@ mod tests {
         assert_eq!(catalog_input_modalities_doc("totally-unknown-model-xyz"), None);
     }
 
-    #[test]
-    fn upstream_modality_words_are_normalized() {
-        assert_eq!(normalize_modality("TEXT"), Some("text"));
-        assert_eq!(normalize_modality("Image"), Some("image"));
-        assert_eq!(normalize_modality(" audio "), Some("audio"));
-        assert_eq!(normalize_modality("file"), Some("pdf"));
-        // ⚠️ 不是模态的词 ⇒ 不许当成模态。
-        assert_eq!(normalize_modality("tools"), None);
-        assert_eq!(normalize_modality("function_calling"), None);
-        assert_eq!(normalize_modality(""), None);
-    }
+    // ⚠️ **词表与归一的判据搬到 `crates/modalities` 了**（2026-11-24）⇒ ⇒
+    // 那一族现在住在**词表自己旁边** ⇒ ⇒ 谁动了词表 ⇒ ⇒ 判据就在眼前。
 
     /// ⚠️ **上游的三种形状只有一套口径**（2026-11-16）—— 目录层与
     /// 端脑写面共用 `pick_upstream_modalities` ⇒ ⇒ 上游换个字段名两处

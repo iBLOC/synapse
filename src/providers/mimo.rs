@@ -57,4 +57,14 @@ impl LLMProvider for MimoProvider {
     async fn embeddings(&self, texts: Vec<String>) -> LLMResult<Vec<Vec<f32>>> {
         self.inner.embeddings(texts).await
     }
+
+    /// ⚠️ **真的把那枚模型发出去**（小米那一族走的是 OpenAI 兼容面 ⇒ ⇒
+    /// 内层那一族能挑模型 ⇒ ⇒ 外层不许把它吞掉）。
+    async fn embeddings_with_model(
+        &self,
+        model: &str,
+        texts: Vec<String>,
+    ) -> LLMResult<Vec<Vec<f32>>> {
+        self.inner.embeddings_with_model(model, texts).await
+    }
 }

@@ -13,7 +13,7 @@ repository = "https://github.com/ibloc/synapse"
 homepage = "https://ibloc.github.io/synapse/"
 
 [workspace]
-members = ["crates/privacy"]
+members = ["crates/privacy", "crates/modalities"]
 resolver = "3"
 
 [dependencies]
@@ -21,6 +21,11 @@ resolver = "3"
 # consumers (neuron) can take it without pulling synapse's runtime
 # dependencies; re-exported as `synapse::privacy`.
 synapse-privacy = { path = "crates/privacy" }
+# Canonical input-modality vocabulary + normalizer. Its own crate so lean
+# consumers (neuron) can normalize the engine-reported modality words
+# without pulling synapse's runtime dependencies; re-exported as
+# `synapse::providers::input_modalities::{INPUT_MODALITIES, normalize_modality}`.
+synapse-modalities = { path = "crates/modalities" }
 
 # Logging & tracing
 tracing = "0.1"
