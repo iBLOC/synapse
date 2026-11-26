@@ -130,6 +130,32 @@ fn request_metadata(body: &Value, message: Option<&Value>) -> Map<String, Value>
     merged
 }
 
+/// **这个请求要跑哪个技能** —— 与 [`parse_send_request`] **同一份**判定。
+///
+/// ⚠️ **为什么把定义留在这一侧**（2026-11-26 取证）：
+/// 端脑网关原来**自己抄了一份**「skill 住在哪」的查找
+/// （`message.metadata`／`metadata`／`params.metadata`）
+/// ⇒ ⇒ 两份查找口径**不一样**：端脑那份**不认**
+/// `params.message.metadata.skill`（JSON-RPC 信封里最自然的那一格）
+/// 也不认扁平 v0.1 的顶层 `skill`
+/// ⇒ ⇒ 同一个请求**端脑说 4001、颞叶说能跑**
+/// ⇒ ⇒ 「不许各说各话」——**定义只在对面这一侧存在一次**，
+/// 端脑网关直接调它 ⇒ ⇒ **路由的 skill ＝ 对面执行的 skill**。
+///
+/// 查找序（与 [`request_metadata`] 的合并序一致）：
+///   1. 合并后的 metadata 里的 `skill`
+///      （body.metadata → params.metadata → message.metadata，**外层优先**）；
+///   2. 扁平 v0.1 的顶层 `skill`。
+pub fn extract_skill(body: &Value) -> Option<String> {
+    let message = request_message(body);
+    let metadata = request_metadata(body, message);
+    metadata
+        .get("skill")
+        .and_then(|v| v.as_str())
+        .or_else(|| body.get("skill").and_then(|v| v.as_str()))
+        .map(String::from)
+}
+
 /// Parse a `tasks/send` request — JSON-RPC envelope or flat shape.
 pub fn parse_send_request(body: &Value) -> Result<SendRequest, SendError> {
     let jsonrpc = body.get("jsonrpc").is_some()
@@ -137,15 +163,11 @@ pub fn parse_send_request(body: &Value) -> Result<SendRequest, SendError> {
     let message = request_message(body);
     let metadata = request_metadata(body, message);
 
-    let skill = metadata
-        .get("skill")
-        .and_then(|v| v.as_str())
-        .or_else(|| body.get("skill").and_then(|v| v.as_str()))
-        .map(String::from)
-        .ok_or_else(|| SendError {
-            code: 4001,
-            message: "skill not in request (looked in metadata.skill and skill)".to_string(),
-        })?;
+    // ⚠️ **与 [`extract_skill`] 同一份判定** —— 路由与执行不许各说各话。
+    let skill = extract_skill(body).ok_or_else(|| SendError {
+        code: 4001,
+        message: "skill not in request (looked in metadata.skill and skill)".to_string(),
+    })?;
 
     let task_id = body
         .get("params")
@@ -268,4 +290,104 @@ pub fn build_a2a_router(
         .route("/", send)
         .route("/a2a/tasks/{id}", get(|| async { Json(json!({"status": "not_implemented"})) }))
         .route("/a2a/tasks/{id}/cancel", post(|| async { Json(json!({"ok": true})) }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// ⚠️ **「skill 住在哪」认全每一格**（2026-11-26）。
+    ///
+    /// 端脑原来那份查找**只认三格** ⇒ ⇒ JSON-RPC 信封里
+    /// 「消息自己的 metadata」那一格与扁平 v0.1 的顶层 `skill`
+    /// 在端脑这边**找不到** ⇒ ⇒ 端脑 4001、颞叶能跑。
+    #[test]
+    fn the_skill_is_found_in_every_shape_the_entry_point_accepts() {
+        let cases: Vec<(serde_json::Value, &str)> = vec![
+            // ❶ 扁平形状：skill 在 message.metadata
+            (
+                serde_json::json!({
+                    "message": {"role": "user", "parts": [], "metadata": {"skill": "in_message"}}
+                }),
+                "in_message",
+            ),
+            // ❷ 顶层 metadata（外部客户端常见）
+            (
+                serde_json::json!({
+                    "message": {"role": "user", "parts": []},
+                    "metadata": {"skill": "in_top_metadata"}
+                }),
+                "in_top_metadata",
+            ),
+            // ❸ JSON-RPC 信封的 params.metadata
+            (
+                serde_json::json!({
+                    "jsonrpc": "2.0", "method": "tasks/send",
+                    "params": {
+                        "message": {"role": "user", "parts": []},
+                        "metadata": {"skill": "in_params_metadata"}
+                    }
+                }),
+                "in_params_metadata",
+            ),
+            // ❹ JSON-RPC 信封里**消息自己的 metadata**（最自然的那一格，
+            //    而端脑原来那份查找**不认**它）
+            (
+                serde_json::json!({
+                    "jsonrpc": "2.0", "method": "tasks/send",
+                    "params": {
+                        "message": {"role": "user", "parts": [], "metadata": {"skill": "in_params_message"}}
+                    }
+                }),
+                "in_params_message",
+            ),
+            // ❺ 扁平 v0.1 的顶层 skill（颞叶入口认它，端脑原来不认）
+            (
+                serde_json::json!({
+                    "skill": "at_top",
+                    "message": {"role": "user", "parts": []}
+                }),
+                "at_top",
+            ),
+        ];
+        for (body, expected) in cases {
+            assert_eq!(
+                extract_skill(&body),
+                Some(expected.to_string()),
+                "这一格必须认出来：{body}"
+            );
+        }
+    }
+
+    /// ⚠️ **外层优先** —— 与 [`request_metadata`] 的合并序一致。
+    ///
+    /// ⇒ ⇒ 「路由的 skill ＝ 对面执行的 skill」这条不变量有确定的口径。
+    #[test]
+    fn the_outermost_skill_wins() {
+        let body = serde_json::json!({
+            "metadata": {"skill": "outer"},
+            "params": {
+                "metadata": {"skill": "middle"},
+                "message": {"role": "user", "parts": [], "metadata": {"skill": "inner"}}
+            }
+        });
+        assert_eq!(extract_skill(&body), Some("outer".to_string()));
+    }
+
+    #[test]
+    fn a_request_without_a_skill_has_none() {
+        assert_eq!(extract_skill(&serde_json::json!({})), None);
+        assert_eq!(
+            extract_skill(&serde_json::json!({
+                "message": {"role": "user", "parts": []}
+            })),
+            None
+        );
+    }
+
+    #[test]
+    fn a_skill_that_is_not_a_string_has_none() {
+        let body = serde_json::json!({"metadata": {"skill": 123}});
+        assert_eq!(extract_skill(&body), None);
+    }
 }
