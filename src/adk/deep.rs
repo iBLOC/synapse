@@ -229,9 +229,12 @@ impl<M: BaseChatModel + Send + Sync + 'static> Agent for DeepAgent<M> {
     }
 }
 
-/// Legacy LLM-based router. For new code, prefer
-/// [`crate::adk::multiagent::RouterSupervisor`], which uses structured
-/// tool calls for reliable multi-turn routing and supports nesting.
+/// Legacy LLM-based router.
+///
+/// ⚠️ **2026-11-20（P4a 刀）**：这一族原来让路给
+/// `crate::adk::multiagent::RouterSupervisor`（用结构化 tool call 做多轮路由）
+/// ⇒ ⇒ 那一个**零消费方** ⇒ ⇒ 随旧引擎一起退休 ⇒ ⇒ **现在这里就是唯一
+/// 一个 supervisor 实现**（要新写多 agent 协调，从这儿长，别再另造一套）。
 pub struct Supervisor<M: BaseChatModel> {
     name: String,
     model: Arc<M>,
