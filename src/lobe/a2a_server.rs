@@ -47,13 +47,8 @@ use axum::{routing::{get, post}, Json, Router};
 use serde_json::{json, Map, Value};
 
 use crate::a2a::card::AgentCard;
+use crate::a2a::protocol::{decode_packed_metadata, max_tokens_from_metadata};
 use crate::lobe::StatelessSkillRouter;
-
-/// The prefix the telencephalon packs its metadata map under
-/// (`metadata.name`).
-const TELENCEPHALON_META_PREFIX: &str = "__telencephalon_meta_v1__";
-/// The pre-rename spelling of the same channel.
-const CORTEX_META_PREFIX: &str = "__cortex_meta_v1__";
 
 /// A `tasks/send` request, in either wire shape.
 #[derive(Debug, Clone)]
@@ -77,21 +72,6 @@ pub struct SendError {
     pub code: i32,
     /// What the caller has to fix.
     pub message: String,
-}
-
-/// Decode the metadata map the telencephalon packs into `metadata.name`.
-///
-/// The pack is a JSON object behind a magic prefix. A peer that puts the
-/// structured metadata straight into `name` (no prefix) is accepted too.
-fn decode_packed_metadata(name: &str) -> Option<Value> {
-    if let Some(payload) = name
-        .strip_prefix(TELENCEPHALON_META_PREFIX)
-        .or_else(|| name.strip_prefix(CORTEX_META_PREFIX))
-    {
-        return serde_json::from_str::<Value>(payload).ok();
-    }
-    let parsed = serde_json::from_str::<Value>(name).ok()?;
-    if parsed.is_object() { Some(parsed) } else { None }
 }
 
 /// The `message` object of the request — JSON-RPC first, then flat.
@@ -154,21 +134,6 @@ pub fn extract_skill(body: &Value) -> Option<String> {
         .and_then(|v| v.as_str())
         .or_else(|| body.get("skill").and_then(|v| v.as_str()))
         .map(String::from)
-}
-
-/// **从合并后的 metadata 里读出「回答上限」** —— **唯一一份读法**。
-///
-/// ⚠️ **为什么住在这一侧**（2026-11-27 这一刀）：「这一格在哪」的**定义**
-///   **只能有一份** ⇒ ⇒ 对面读得懂的形状由**对面**定义 ⇒ ⇒ 端脑只管
-///   把它送过去（它已经送过去了 —— 端脑 `a2a/client.rs` 里有判据钉住）。
-///
-/// ⚠️ **上限是「回答」的上限** ⇒ ⇒ 分类那一跳**不继承**它（端脑那一侧同理）
-///   ⇒ ⇒ 否则分类 JSON 被截断 ⇒ ⇒ 整条消息挂。
-pub(crate) fn max_tokens_from_metadata(metadata: &Map<String, Value>) -> Option<u32> {
-    metadata
-        .get("max_tokens")
-        .and_then(|v| v.as_u64())
-        .and_then(|n| u32::try_from(n).ok())
 }
 
 /// **这个请求的回答上限**（token 数）—— 与 [`extract_skill`] **同一族**的读法。

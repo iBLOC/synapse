@@ -63,7 +63,7 @@ impl SkillContext for JsonCtx {
         self.extra
             .get("metadata")
             .and_then(|m| m.as_object())
-            .and_then(crate::lobe::a2a_server::max_tokens_from_metadata)
+            .and_then(crate::a2a::protocol::max_tokens_from_metadata)
     }
 }
 
