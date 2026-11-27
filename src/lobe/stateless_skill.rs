@@ -29,6 +29,13 @@ pub trait SkillContext: Send + Sync {
     fn extra(&self) -> Option<&serde_json::Value> {
         None
     }
+    /// **这一轮回答的上限**（token 数）—— 有就是有，没有就是没有。
+    ///
+    /// ⚠️ **为什么是「回答」的上限**：分类那一跳**不继承**它
+    ///   ⇒ ⇒ 否则分类 JSON 被截断 ⇒ ⇒ 整条消息挂。
+    fn max_tokens(&self) -> Option<u32> {
+        None
+    }
 }
 
 /// Helper: every skill needs to parse a JSON context. The `JsonCtx` struct
@@ -49,6 +56,15 @@ impl SkillContext for JsonCtx {
     fn history_summary(&self) -> Option<&str> { self.history_summary.as_deref() }
     fn system_prompt(&self) -> Option<&str> { self.system_prompt.as_deref() }
     fn extra(&self) -> Option<&serde_json::Value> { Some(&self.extra) }
+    /// ⚠️ **读法只有一份**（2026-11-27 这一刀）：`max_tokens_from_metadata`
+    ///   住在 `a2a_server` 那一侧（wire 层的唯一真相源）⇒ ⇒ 这里不另抄一份
+    ///   ⇒ ⇒ 两处入口给**同一个值**。
+    fn max_tokens(&self) -> Option<u32> {
+        self.extra
+            .get("metadata")
+            .and_then(|m| m.as_object())
+            .and_then(crate::lobe::a2a_server::max_tokens_from_metadata)
+    }
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]

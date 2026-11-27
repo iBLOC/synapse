@@ -156,6 +156,31 @@ pub fn extract_skill(body: &Value) -> Option<String> {
         .map(String::from)
 }
 
+/// **从合并后的 metadata 里读出「回答上限」** —— **唯一一份读法**。
+///
+/// ⚠️ **为什么住在这一侧**（2026-11-27 这一刀）：「这一格在哪」的**定义**
+///   **只能有一份** ⇒ ⇒ 对面读得懂的形状由**对面**定义 ⇒ ⇒ 端脑只管
+///   把它送过去（它已经送过去了 —— 端脑 `a2a/client.rs` 里有判据钉住）。
+///
+/// ⚠️ **上限是「回答」的上限** ⇒ ⇒ 分类那一跳**不继承**它（端脑那一侧同理）
+///   ⇒ ⇒ 否则分类 JSON 被截断 ⇒ ⇒ 整条消息挂。
+pub(crate) fn max_tokens_from_metadata(metadata: &Map<String, Value>) -> Option<u32> {
+    metadata
+        .get("max_tokens")
+        .and_then(|v| v.as_u64())
+        .and_then(|n| u32::try_from(n).ok())
+}
+
+/// **这个请求的回答上限**（token 数）—— 与 [`extract_skill`] **同一族**的读法。
+///
+/// ⚠️ **认每一格**：顶层 `metadata` ／ `params.metadata` ／ 消息自己的
+///   `metadata` ／ `metadata.name` 里打包的那份 ⇒ ⇒ 少认一格 ⇒ ⇒
+///   对面说「没有上限」、端脑说「有」⇒ ⇒ 那是**两份口径**。
+pub fn extract_max_tokens(body: &Value) -> Option<u32> {
+    let message = request_message(body);
+    let metadata = request_metadata(body, message);
+    max_tokens_from_metadata(&metadata)
+}
 /// Parse a `tasks/send` request — JSON-RPC envelope or flat shape.
 pub fn parse_send_request(body: &Value) -> Result<SendRequest, SendError> {
     let jsonrpc = body.get("jsonrpc").is_some()
@@ -390,4 +415,94 @@ mod tests {
         let body = serde_json::json!({"metadata": {"skill": 123}});
         assert_eq!(extract_skill(&body), None);
     }
+
+    // ---- 上面两条判据（2026-11-27 这一刀）----
+
+    /// **对面读得到这一格**（2026-11-27 这一刀）—— 两种读法给**同一个值**。
+    ///
+    /// ⚠️ **为什么要两种读法**：wire 层（`extract_max_tokens`）与技能层
+    ///   （`JsonCtx::max_tokens()`）是**两处入口** ⇒ ⇒ 必须是**同一个值**
+    ///   ⇒ ⇒ 各说各话 ⇒ ⇒ 对面说 32、技能说没有 ⇒ ⇒ 那是两份口径。
+    #[test]
+    fn the_peer_can_read_the_max_tokens_out_of_the_request() {
+        let body = serde_json::json!({
+            "message": {
+                "role": "user",
+                "parts": [],
+                "metadata": {"user_id": "u1", "skill": "shadow-conversation", "max_tokens": 32}
+            }
+        });
+        // ❶ wire 层的那一份读法。
+        assert_eq!(extract_max_tokens(&body), Some(32));
+        // ❷ 技能拿到 ctx 之后的那一份读法（**同一个值**）。
+        let req = parse_send_request(&body).expect("这个请求必须看得懂");
+        let ctx: crate::lobe::stateless_skill::JsonCtx =
+            serde_json::from_value(req.ctx).expect("ctx 必须能解");
+        use crate::lobe::stateless_skill::SkillContext;
+        assert_eq!(ctx.max_tokens(), Some(32));
+    }
+
+    /// **上限那一格认全每一格**（2026-11-27 这一刀）—— 与 skill 同一族。
+    #[test]
+    fn the_max_tokens_is_found_in_every_shape_the_entry_point_accepts() {
+        let cases: Vec<(serde_json::Value, u32)> = vec![
+            // ❶ 消息自己的 metadata。
+            (
+                serde_json::json!({
+                    "message": {"role": "user", "parts": [], "metadata": {"max_tokens": 32}}
+                }),
+                32,
+            ),
+            // ❷ 顶层 metadata（外部客户端常见）。
+            (
+                serde_json::json!({
+                    "message": {"role": "user", "parts": []},
+                    "metadata": {"max_tokens": 64}
+                }),
+                64,
+            ),
+            // ❸ JSON-RPC 信封的 params.metadata。
+            (
+                serde_json::json!({
+                    "jsonrpc": "2.0", "method": "tasks/send",
+                    "params": {
+                        "message": {"role": "user", "parts": []},
+                        "metadata": {"max_tokens": 128}
+                    }
+                }),
+                128,
+            ),
+            // ❹ `metadata.name` 里**打包**的那份（端脑过线时用的通道）。
+            (
+                serde_json::json!({
+                    "message": {
+                        "role": "user",
+                        "parts": [],
+                        "metadata": {
+                            "name": "__telencephalon_meta_v1__{\"max_tokens\":256}"
+                        }
+                    }
+                }),
+                256,
+            ),
+        ];
+        for (body, expected) in cases {
+            assert_eq!(
+                extract_max_tokens(&body),
+                Some(expected),
+                "这一格必须认出来：{body}"
+            );
+        }
+        // 没有 ⇒ None；不是数字 ⇒ None；装不进 u32 ⇒ None。
+        assert_eq!(extract_max_tokens(&serde_json::json!({})), None);
+        assert_eq!(
+            extract_max_tokens(&serde_json::json!({"metadata": {"max_tokens": "many"}})),
+            None
+        );
+        assert_eq!(
+            extract_max_tokens(&serde_json::json!({"metadata": {"max_tokens": 4294967296u64}})),
+            None
+        );
+    }
 }
+
