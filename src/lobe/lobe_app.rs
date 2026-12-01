@@ -86,8 +86,19 @@ impl LobeAppBuilder {
             &url,
             env!("CARGO_PKG_VERSION"),
         );
-        for s in self.skills.list_skills() {
-            card = card.skills(vec![crate::a2a::card::SkillReference::new(s, s)]);
+        // ⚠️ **一次装齐** —— 以前是在循环里 `card.skills(vec![…])`，每一次都
+        // **整份替换** ⇒ ⇒ 一个叶区注册**两个**技能时，卡上只剩 HashMap
+        // 遍历到的**最后一个**（顺序还不确定）⇒ ⇒ 端脑 `find_by_skill`
+        // 有一半概率找不到另一个（2026-12-01：枕叶加了
+        // `image_understanding` 才暴露出来）。
+        let skill_refs: Vec<_> = self
+            .skills
+            .list_skills()
+            .into_iter()
+            .map(|s| crate::a2a::card::SkillReference::new(s, s))
+            .collect();
+        if !skill_refs.is_empty() {
+            card = card.skills(skill_refs);
         }
         LobeApp { name: self.name, bind, card, skills: Arc::new(self.skills) }
     }
@@ -139,5 +150,44 @@ mod tests {
             addr.ip().is_loopback(),
             "默认监听必须回环（{DEFAULT_LOBE_BIND}）⇒ 宽绑定必须显式"
         );
+    }
+
+    /// 测试技能：只要一个名字（`skill_id`）。
+    struct NamedSkill(&'static str);
+
+    #[async_trait::async_trait]
+    impl crate::lobe::StatelessSkill for NamedSkill {
+        async fn handle(
+            &self,
+            _ctx: Box<dyn crate::lobe::SkillContext>,
+        ) -> Result<crate::lobe::SkillOutput, String> {
+            Err("test skill".into())
+        }
+        fn skill_id(&self) -> &'static str {
+            self.0
+        }
+    }
+
+    /// ⚠️ **两个技能都要上卡**（2026-12-01）—— 以前循环里整份替换，
+    /// 第二个技能会把第一个从卡上抹掉（HashMap 顺序 ⇒ 每次还不一样）
+    /// ⇒ ⇒ 端脑按技能找叶区时**有一半概率找不到**。
+    #[test]
+    fn every_registered_skill_reaches_the_agent_card() {
+        let app = LobeApp::builder()
+            .name("occipital")
+            .bind("127.0.0.1:0")
+            .skill(Arc::new(NamedSkill("face_recognition")))
+            .skill(Arc::new(NamedSkill("image_understanding")))
+            .build();
+        let mut ids: Vec<String> = app
+            .card()
+            .skills
+            .clone()
+            .expect("卡上必须有技能")
+            .into_iter()
+            .map(|s| s.id)
+            .collect();
+        ids.sort();
+        assert_eq!(ids, vec!["face_recognition", "image_understanding"]);
     }
 }
