@@ -259,3 +259,110 @@ pub struct PushNotificationConfigParams {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub token: Option<String>,
 }
+
+// ── 「上限住在哪」这一格的**形状清单**（2026-12-03 第十一刀）────────────
+//
+// ⚠️ **为什么这份清单住在 synapse（定义那一步）**：这一格的**定义**
+//   （上限住在哪、怎么读）**只能有一份** ⇒ ⇒ 它的**形状覆盖**
+//   （哪几档元数据都认）必须钉在**定义那一步** ⇒ ⇒ 否则别处再抄一份时，
+//   **没有任何判据**钉着「还认这几档」。
+//
+// ⚠️ **三档形状**：
+//   ❶ **直接键** `metadata.max_tokens`（叶区节点那条路：参数摊成直接键）
+//   ❷ **前缀打包** `metadata.name`（shadow API / A2A 过线那条路）
+//      —— 两个前缀都认（新拼写 `__telencephalon_meta_v1__` ＋ 旧拼写
+//      `__cortex_meta_v1__`）
+//   ❸ **裸 JSON 对象**直接放进 `metadata.name`（对等端这么放也认）
+//
+// ⚠️ **不许猜**：值装不进 `u32` ⇒ ⇒ `None`（不给上游发错数字）。
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn message_with_metadata(entries: &[(&str, serde_json::Value)]) -> Message {
+        let mut metadata = std::collections::HashMap::new();
+        for (k, v) in entries {
+            metadata.insert((*k).to_string(), v.clone());
+        }
+        Message {
+            role: MessageRole::User,
+            parts: vec![MessagePart::Text {
+                text: "hi".to_string(),
+            }],
+            metadata: Some(metadata),
+        }
+    }
+
+    /// **❶ 直接键**那一档（叶区节点那条路）。
+    #[test]
+    fn the_direct_metadata_key_is_the_cap() {
+        let m = message_with_metadata(&[("max_tokens", serde_json::json!(64))]);
+        assert_eq!(extract_max_tokens(&m), Some(64));
+    }
+
+    /// **❷ 前缀打包**那一档 —— 两个前缀都认。
+    #[test]
+    fn both_packed_prefixes_are_the_cap() {
+        for prefix in [TELENCEPHALON_META_PREFIX, CORTEX_META_PREFIX] {
+            let payload = serde_json::json!({ "max_tokens": 128 }).to_string();
+            let name = format!("{}{}", prefix, payload);
+            let m = message_with_metadata(&[("name", serde_json::json!(name))]);
+            assert_eq!(
+                extract_max_tokens(&m),
+                Some(128),
+                "前缀 {} 那一档必须认",
+                prefix
+            );
+        }
+    }
+
+    /// **❸ 裸 JSON 对象**那一档（对等端直接把结构化元数据放进 `name`）。
+    ///
+    /// ⚠️ **这一档端脑的自抄漏掉了** ⇒ ⇒ 同一个上限，对面生效、端脑不生效。
+    #[test]
+    fn a_bare_json_object_in_the_name_is_the_cap() {
+        let name = serde_json::json!({ "max_tokens": 128 }).to_string();
+        let m = message_with_metadata(&[("name", serde_json::json!(name))]);
+        assert_eq!(extract_max_tokens(&m), Some(128));
+    }
+
+    /// **没有 ⇒ None**（且不许 panic）。
+    #[test]
+    fn no_cap_reads_as_none() {
+        // 没有元数据。
+        let bare = Message {
+            role: MessageRole::User,
+            parts: vec![MessagePart::Text {
+                text: "hi".to_string(),
+            }],
+            metadata: None,
+        };
+        assert_eq!(extract_max_tokens(&bare), None);
+
+        // 有元数据但没有那一格。
+        let other = message_with_metadata(&[("skill", serde_json::json!("chat"))]);
+        assert_eq!(extract_max_tokens(&other), None);
+
+        // `name` 不是 JSON。
+        let not_json = message_with_metadata(&[("name", serde_json::json!("hello"))]);
+        assert_eq!(extract_max_tokens(&not_json), None);
+
+        // `name` 是 JSON 但不是对象。
+        let not_object = message_with_metadata(&[("name", serde_json::json!("[1,2]"))]);
+        assert_eq!(extract_max_tokens(&not_object), None);
+
+        // 值不是数字。
+        let not_number = message_with_metadata(&[("max_tokens", serde_json::json!("eighty"))]);
+        assert_eq!(extract_max_tokens(&not_number), None);
+    }
+
+    /// **装不进 `u32` ⇒ 不猜**（不给上游发错数字）。
+    #[test]
+    fn a_cap_that_does_not_fit_u32_is_not_guessed() {
+        let too_big = message_with_metadata(&[("max_tokens", serde_json::json!(u64::MAX))]);
+        assert_eq!(extract_max_tokens(&too_big), None);
+
+        let negative = message_with_metadata(&[("max_tokens", serde_json::json!(-1))]);
+        assert_eq!(extract_max_tokens(&negative), None);
+    }
+}
