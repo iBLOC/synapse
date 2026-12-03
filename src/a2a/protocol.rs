@@ -365,4 +365,51 @@ mod tests {
         let negative = message_with_metadata(&[("max_tokens", serde_json::json!(-1))]);
         assert_eq!(extract_max_tokens(&negative), None);
     }
+
+    /// **`decode_packed_metadata` 自己的形状清单**（2026-12-03 第十二刀）。
+    ///
+    /// ⚠️ **为什么单独钉这一层**：端脑那份「怎么读打包元数据」的旧口径
+    ///   （只认两个前缀）**删掉了** ⇒ ⇒ 「哪几档形状算数」**只有这一份**
+    ///   ⇒ ⇒ 它的形状清单必须**钉在定义的所在地**（这里）。
+    #[test]
+    fn the_decoder_reads_both_prefixes_and_a_bare_object() {
+        // ❶ 前缀 ＋ 对象：两个前缀都认。
+        for prefix in [TELENCEPHALON_META_PREFIX, CORTEX_META_PREFIX] {
+            let name = format!("{}{}", prefix, serde_json::json!({ "a": 1 }));
+            let decoded = decode_packed_metadata(&name).expect("前缀那一档必须认");
+            assert_eq!(decoded.get("a").and_then(|v| v.as_u64()), Some(1));
+        }
+        // ❷ 裸 JSON 对象：对面也认这一档。
+        let bare = serde_json::json!({ "a": 2 }).to_string();
+        let decoded = decode_packed_metadata(&bare).expect("裸 JSON 对象那一档必须认");
+        assert_eq!(decoded.get("a").and_then(|v| v.as_u64()), Some(2));
+    }
+
+    #[test]
+    fn the_decoder_rejects_what_is_not_a_packed_object() {
+        // ❸ 不是 JSON（普通函数名）。
+        assert!(decode_packed_metadata("plain function name").is_none());
+        // ❹ 空串。
+        assert!(decode_packed_metadata("").is_none());
+        // ❺ 裸 JSON 但**不是对象**（数组／标量）⇒ ⇒ 不算打包好的元数据。
+        assert!(decode_packed_metadata("[1,2]").is_none());
+        assert!(decode_packed_metadata("42").is_none());
+        // ❻ 前缀 ＋ 解析不出来的载荷。
+        assert!(decode_packed_metadata(&format!("{}not-json", TELENCEPHALON_META_PREFIX)).is_none());
+        assert!(decode_packed_metadata(&format!("{}not-json", CORTEX_META_PREFIX)).is_none());
+    }
+
+    /// **前缀 ＋ 非对象载荷**这一档是「wire 层看得见、取 map 的那层看不见」。
+    ///
+    /// ⚠️ **为什么钉住这一档**：它是两层之间的**边界** ⇒ ⇒ 谁把它改成
+    ///   「wire 层也滤掉」，端脑那一侧的行为**一字未变**；谁把它改成
+    ///   「端脑也照收」，端脑那一侧**会**多认一档 ⇒ ⇒ ⇒ 所以这一档必须
+    ///   **有判据**，不许靠「顺手」改。
+    #[test]
+    fn a_prefixed_non_object_payload_is_visible_here_but_not_a_map() {
+        let name = format!("{}42", TELENCEPHALON_META_PREFIX);
+        let decoded = decode_packed_metadata(&name).expect("前缀 ＋ 标量载荷：wire 层看得见");
+        assert!(decoded.is_number(), "这一档不是 map ⇒ ⇒ 是标量本身");
+        assert!(decoded.as_object().is_none(), "取 map 的那一层会把它滤掉");
+    }
 }
