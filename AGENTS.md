@@ -1,3 +1,17 @@
+**Updated**: 2026-12-05 (㦸 **「CI 工具链钉死 1.100.1 ＋ 本仓三个子 crate 的地板归 1.97」** —— 而这一刀真正的收获:**「地板」是承诺，承诺必须**整条链**都担得起** —— 本仓三个子 crate（modalities／privacy／templates/agent）此前各报 1.94，而本仓根报 1.97 ⇒ ⇒ 同仓之内地板就有两把尺子；这一刀把全族归一条 1.97 —— 用户逐字（父仓口径：「钉1.100.1＋地板归1.97」），本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-05 | authority=measured | scope=project | source=用户逐字（父仓口径选择） | 改动=本仓〔`.github/workflows/ci.yml` ＋ `.github/workflows/docs.yml`：**各 1 处** `dtolnay/rust-toolchain@stable` → `@stable` ＋ `with: toolchain: 1.100.1`｜**地板**：`crates/modalities/Cargo.toml`、`crates/privacy/Cargo.toml`、`templates/agent/Cargo.toml` 三处 `rust-version` **1.94 → 1.97**（与本仓根 1.97 同一条）〕 | 读数=**闸级✔**（父仓新增严格 YAML 判据：本仓两个 workflow 的工具链动作**全部**写了精确 `toolchain: 1.100.1` ＋ **重复键零**）｜**闸级✔**（跨仓地板漂移闸：本仓作为**提供者**的三条边（amygdala／diencephalon／occipital／parietal／prefrontal／telencephalon／temporal → synapse）全部 OK，漂移 6 → **0**）｜**编译级✔**（1.100.1 编过端脑主链 9m34s EXIT=0；wasmtime 50 这一族在 1.97 地板上真编的证据见父仓条） | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** —— ❶ **两个 workflow 的工具链钉死 1.100.1**（此前浮动 stable）。❷ **三个子 crate 的地板 1.94 → 1.97**：它们此前报 1.94，而本仓根报 1.97 ⇒ ⇒ 「同一个仓里两把尺子」被消掉，且**依赖侧也担得起**（整图最高第三方 MSRV ＝ 1.97.0，cranelift／wasmtime 系 ⇒ ⇒ 报 1.94 是**假承诺**——在 1.94 上真编不过）。
+
+② **⚠️ 真撞** —— ❶ **地板不是「能编就报低一点」**：cargo 眼里 `rust-version = "1.94"` ＝ **≥ 1.94.0** 的承诺，而 wasmtime 50 那一族要 **1.97** ⇒ ⇒ 「报低」不是宽松，是**假账**。❷ **dtolnay 的 action 没有版本 tag** ⇒ ⇒ 钉精确版本只能走 `with: toolchain:`。
+
+③ **⚠️ 读数与权威等级** —— 见信封 ⇒ 证到「闸＋编译」⇒ ⇒ 「**真机**」与「**流水线**」两格欠。
+
+④ **⚠️ 仍然欠着的** —— ❶ 本仓 CI 尚未在 1.100.1 上真跑（未推远端）。❷ 1.100 的 cargo 清单级新 lint（`unused_dependencies` 族）在本仓会多几行噪音（**不红**）。
+
+⑤ **⚠️ 圈码：本条占 U+39B8（㦸）** —— 官方口径（父仓 `scripts/check-ledger-codepoint-take.mjs --verify`，**落笔前**那一遍才作数）⇒ **U+39B8：字形命中 0 ／ 码位串命中 0 ⇒ CLEAN（真空闲）**｜⚠️ 本条不写别的裸号当候选。
+
 **Updated**: 2026-11-23 (㢛 **「本机那几枚能看图的模型，形态终于不是 llm 了 —— 而这一刀真正的收获：**「产品知识」那张表**不只装云端那批** —— 装的是「这条模型吃什么」，**跟它跑在哪台机器上没关系** ⇒ ⇒ 本机内置那一族过去一条都没登记 ⇒ ⇒ 落兜底 text ⇒ ⇒ 形态落 llm」** —— 用户逐字（「所有支持图片和视频的模型都可以归类为vlm挂给枕叶」）＋ 端脑 U+38A8 条，本条记**这一刀落了什么**、**三处真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-11-23 | authority=measured | scope=project | source=用户逐字（「所有支持图片和视频的模型都可以归类为vlm挂给枕叶」）＋ 端脑 U+38A8 条 | 改动：synapse（**改** src/providers/input_modalities.rs〔**新** 两条规则：`*mage-vl*`→text/image/**video**（官方模型卡逐字：`pipeline_tag: image-text-to-text`、tags 含 `video-understanding`、正文「for **image and video** understanding」「a unified interface for **images, short/long/ultra-long video**, and streaming」）／`*wevisone-vl*`→text/image（官方模型卡逐字：正文「currently targets **single-turn image perception** (video grids are rejected by the pixel decoder)」⇒ ⇒ **不吃视频**）＋ **两个官方文档地址**（huggingface.co/microsoft/Mage-VL ／ huggingface.co/tencent/WeVisOne-VL-2B）＋ **判据**（新 1 条，含**纯文本本地模型的负控**〕｜ **改** src/providers/model_class.rs〔**追加** 判据 1 条：本地 VL 族形态必须是 `vlm`（Mage-VL **不是** `vslm` —— 它不吃音频）＋ 本机纯文本那批必须**没有**形态〕｜ **零改动**：端脑（端脑那一面在端脑 U+38A8 条）／两端客户端（形态那一列**端脑算、客户端读** ⇒ ⇒ 零改动）| 读数：**判据级✔**（`cargo test --lib providers::` **111 过 / 0 红**——既有 109 ＋ 本刀 2）｜**真变异级✔**（M1 把 Mage-VL 那条改成只吃文本 ⇒ ⇒ **恰好红 2 条**（模态那条 ＋ 形态那条）⇒ ⇒ 还原 ⇒ ⇒ 又 111/0；M2 把形态推算的 image 分支改坏 ⇒ ⇒ **红 3 条**（本地 VL 族那条 ＋ 既有两族形态判据）⇒ ⇒ 还原 ⇒ ⇒ 又 111/0 ⇒ ⇒ 两份源文件 sha256 与变异前**逐字相同**）｜⚠️ **真机级欠（这一层是库）**（真机那一格在端脑 U+38A8 条）| status=active | supersedes=none
