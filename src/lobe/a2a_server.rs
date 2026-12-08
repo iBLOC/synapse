@@ -159,13 +159,16 @@ pub fn parse_send_request(body: &Value) -> Result<SendRequest, SendError> {
         message: "skill not in request (looked in metadata.skill and skill)".to_string(),
     })?;
 
-    let task_id = body
+    // ⚠️ **显式 id 单独留一份** —— `params.id` 在**端脑那条线**上就是**会话 id**
+    // ⇒ ⇒ 多设备（手机／ESP32／电脑）接**同一个会话** ⇒ ⇒ 颞叶要按它分组
+    // ⇒ ⇒ ⇒ 所以得**透传**到 skill 的上下文里（见下面 `session_id`）。
+    let explicit_id = body
         .get("params")
         .and_then(|p| p.get("id"))
         .and_then(|v| v.as_str())
         .or_else(|| body.get("id").and_then(|v| v.as_str()))
-        .map(String::from)
-        .unwrap_or_else(new_task_id);
+        .map(String::from);
+    let task_id = explicit_id.clone().unwrap_or_else(new_task_id);
 
     // The context is the message object; the resolved metadata is merged
     // back into it so a skill can read `metadata.skill` without decoding
@@ -179,6 +182,22 @@ pub fn parse_send_request(body: &Value) -> Result<SendRequest, SendError> {
         if !obj.contains_key("user_id") {
             if let Some(user_id) = metadata.get("user_id").and_then(|v| v.as_str()) {
                 obj.insert("user_id".to_string(), Value::String(user_id.to_string()));
+            }
+        }
+        // ⚠️ **会话 id 透传**（2026-12-08，标准 WebRTC 那一刀）—— 端脑把
+        // ⇒ ⇒ `params.id` 设成会话 id ⇒ ⇒ 多设备接**同一个会话**时，颞叶
+        // ⇒ ⇒ 必须按它分组 ⇒ ⇒ 所以把同一个 id 放进上下文。
+        if let Some(sid) = explicit_id.as_ref() {
+            obj.insert("session_id".to_string(), Value::String(sid.clone()));
+        }
+    }
+    // ⚠️ **机器对机器的 A2A 调用没有 user_id** —— 端脑把客户端的 offer 转发
+    // ⇒ ⇒ 给叶区时**不带** user_id ⇒ ⇒ 原来**直接 4002 拒掉** ⇒ ⇒ 那条
+    // ⇒ ⇒ 路**从来没通过** ⇒ ⇒ 这里用**会话 id**（`params.id`）当身份。
+    if ctx.get("user_id").and_then(|v| v.as_str()).is_none() {
+        if let Some(sid) = explicit_id.as_ref() {
+            if let Some(obj) = ctx.as_object_mut() {
+                obj.insert("user_id".to_string(), Value::String(sid.clone()));
             }
         }
     }
@@ -242,7 +261,14 @@ async fn handle_send(skills: Arc<StatelessSkillRouter>, body: Value) -> Value {
                                 "message": payload_text(&out.payload),
                                 "timestamp": chrono::Utc::now().timestamp_millis(),
                             }
-                        }
+                        },
+                        // ⚠️ **标准 A2A 形状**（2026-12-08，标准 WebRTC 那一刀）
+                        // ⇒ ⇒ 产物放在 `artifacts[].parts[]` ⇒ ⇒ 端脑那半边读
+                        // ⇒ ⇒ `result.artifacts[0].parts[0].text` ⇒ ⇒ **端脑
+                        // ⇒ ⇒ 一行都不用改**就能取到 answer（SDP 原文）。
+                        "artifacts": [{
+                            "parts": [{"type": "text", "text": payload_text(&out.payload)}]
+                        }]
                     }
                 })
             } else {
@@ -276,6 +302,10 @@ pub fn build_a2a_router(
             }
         }))
         .route("/a2a/tasks/send", send.clone())
+        // ⚠️ **端脑打的是 `/api/a2a/tasks/send`**（`webrtc_route.rs` 的
+        // ⇒ ⇒ `forward_offer_to_lobe`）⇒ ⇒ 原来**没有这条路由** ⇒ ⇒ 404
+        // ⇒ ⇒ ⇒ 这里补上（**只加路由**）⇒ ⇒ 端脑不用改。
+        .route("/api/a2a/tasks/send", send.clone())
         .route("/api/a2a", send.clone())
         .route("/", send)
         .route("/a2a/tasks/{id}", get(|| async { Json(json!({"status": "not_implemented"})) }))
@@ -468,6 +498,95 @@ mod tests {
             extract_max_tokens(&serde_json::json!({"metadata": {"max_tokens": 4294967296u64}})),
             None
         );
+    }
+
+    /// ⚠️ **会话 id 必须透传到 skill 的上下文**（2026-12-08，标准 WebRTC 那一刀）
+    /// ⇒ ⇒ 端脑把 `params.id` 设成会话 id ⇒ ⇒ 多设备（手机／ESP32／电脑）接
+    /// ⇒ ⇒ **同一个会话** ⇒ ⇒ 颞叶要按它分组 ⇒ ⇒ 所以这格得**认**。
+    #[test]
+    fn the_session_id_reaches_the_skill_context() {
+        let body = serde_json::json!({
+            "jsonrpc": "2.0",
+            "id": "rpc-1",
+            "method": "tasks/send",
+            "params": {
+                "id": "session-abc",
+                "message": {
+                    "metadata": {"skill": "webrtc/offer"},
+                    "role": "user",
+                    "parts": [{"type": "text", "text": "v=0..."}]
+                }
+            }
+        });
+        let req = parse_send_request(&body).expect("parse_send_request 必须过");
+        assert_eq!(req.task_id, "session-abc");
+        assert_eq!(
+            req.ctx.get("session_id").and_then(|v| v.as_str()),
+            Some("session-abc"),
+            "会话 id 必须进上下文（多设备同会话靠它分组）"
+        );
+        assert_eq!(
+            req.ctx.get("user_id").and_then(|v| v.as_str()),
+            Some("session-abc"),
+            "机器对机器的调用没有 user_id ⇒ ⇒ 用会话 id 当身份（原来直接 4002 拒掉）"
+        );
+    }
+
+    /// ⚠️ **回包必须带标准 artifacts 形状**（2026-12-08）—— 端脑从
+    /// ⇒ ⇒ `result.artifacts[0].parts[0].text` 取 answer（SDP 原文）
+    /// ⇒ ⇒ 没有这一格 ⇒ ⇒ 端脑会把**整个 JSON** 当 answer ⇒ ⇒ 客户端握不上。
+    #[tokio::test]
+    async fn the_jsonrpc_result_carries_the_standard_artifacts_shape() {
+        struct Echo;
+
+        #[async_trait::async_trait]
+        impl crate::lobe::StatelessSkill for Echo {
+            async fn handle(
+                &self,
+                _ctx: Box<dyn crate::lobe::SkillContext>,
+            ) -> Result<crate::lobe::SkillOutput, String> {
+                Ok(crate::lobe::SkillOutput {
+                    updated_history_summary: None,
+                    payload: serde_json::Value::String("v=0\r\nanswer".to_string()),
+                    audio_url: None,
+                })
+            }
+
+            fn skill_id(&self) -> &'static str {
+                "webrtc/offer"
+            }
+        }
+
+        let mut skills = crate::lobe::StatelessSkillRouter::new();
+        skills.register(std::sync::Arc::new(Echo));
+
+        let body = serde_json::json!({
+            "jsonrpc": "2.0",
+            "id": "rpc-1",
+            "method": "tasks/send",
+            "params": {
+                "id": "session-abc",
+                "message": {
+                    "metadata": {"skill": "webrtc/offer"},
+                    "role": "user",
+                    "parts": [{"type": "text", "text": "v=0..."}]
+                }
+            }
+        });
+
+        let out = handle_send(std::sync::Arc::new(skills), body).await;
+        let text = out
+            .get("result")
+            .and_then(|r| r.get("artifacts"))
+            .and_then(|a| a.as_array())
+            .and_then(|a| a.first())
+            .and_then(|a| a.get("parts"))
+            .and_then(|p| p.as_array())
+            .and_then(|p| p.first())
+            .and_then(|p| p.get("text"))
+            .and_then(|t| t.as_str())
+            .expect("标准形状：result.artifacts[0].parts[0].text");
+        assert_eq!(text, "v=0\r\nanswer");
     }
 }
 
