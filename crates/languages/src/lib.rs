@@ -171,32 +171,68 @@ pub fn is_korean_hangul(ch: char) -> bool {
         || (0x1100..=0x11FF).contains(&(ch as u32)) // 兼容谚文
 }
 
+/// **BCP-47 归一** —— 客户端给的任意写法 ⇒ ⇒ **规范 id 的候选**。
+///
+/// ⚠️ **只截主标签**（`zh-CN` → `zh`／`pt_BR` → `pt`／`yue-Hant-HK` → `yue`）
+/// ⇒ ⇒ **不许做前缀匹配** —— 前缀匹配会把「**zhongwen**」（拼音）判成中文、
+/// 把「**engineering**」判成英文 ⇒ ⇒ 那是**误判** ⇒ ⇒ 误判＝把英文内容
+/// 喂进中文族 ⇒ ⇒ **胡话**（失败长得像成功）。
+///
+/// ⚠️ **ASCII 小写**（BCP-47 的 tag 只允许 ASCII）⇒ ⇒ 不做 Unicode 大小写折叠。
+pub fn normalize_tag(tag: &str) -> String {
+    let t = tag.trim().to_ascii_lowercase();
+    t.split(['-', '_']).next().unwrap_or("").to_string()
+}
+
+/// **归一用例表** —— 跨仓闸拿它当基准（Rust ⇄ Dart **逐字比对**）。
+///
+/// ⚠️ **第二列＝归一后的主标签**（不是解析结果）—— 这一族要比的是
+/// 「**归一口径**」⇒ ⇒ 解析结果由两侧各自的判据保证。
+///
+/// ⚠️ **「不截断」的那两行才是承重的** —— `zhongwen`／`engineering`
+/// 归一后**必须还是自己** ⇒ ⇒ 一旦有人把归一改成前缀匹配 ⇒ ⇒ 这两行
+/// 立刻变样 ⇒ ⇒ 跨仓闸当场红。
+pub const LANGUAGE_TAG_CASES: &[(&str, &str)] = &[
+    ("zh", "zh"),
+    ("zh-CN", "zh"),
+    ("zh_Hans", "zh"),
+    ("cmn-Hans", "cmn"),
+    ("en", "en"),
+    ("en-US", "en"),
+    ("EN-us", "en"),
+    ("en_US", "en"),
+    ("ja", "ja"),
+    ("ja-JP", "ja"),
+    ("ko", "ko"),
+    ("ko-KR", "ko"),
+    ("yue", "yue"),
+    ("yue-Hant-HK", "yue"),
+    ("ru", "ru"),
+    ("pt_BR", "pt"),
+    ("zhongwen", "zhongwen"),
+    ("engineering", "engineering"),
+    ("", ""),
+];
+
 /// **解析调用方给的语种提示** —— `zh`／`zh-CN`／`en`／`en-US`／
 /// `ja`／`ko`／`yue` 都认（**BCP-47 主子标签**为准）。
 ///
 /// ⚠️ **判不出来就返回 `None`** ⇒ ⇒ 「没有提示」与「提示不认识」
 /// **不许混成中文**（那会把纯数字／纯标点的英文内容喂给中文族）。
+///
+/// ⚠️ **先归一再精确匹配**（[`normalize_tag`]）—— **不许前缀匹配**：
+/// 「zhongwen」（拼音）会被前缀匹配当成中文 ⇒ ⇒ 英文内容被喂进中文族
+/// ⇒ ⇒ **胡话**（失败长得像成功）⇒ ⇒ 归一后认不出 ⇒ ⇒ 交回检测去判。
 pub fn parse_language_hint(hint: &str) -> Option<Language> {
-    let h = hint.trim().to_ascii_lowercase();
-    if h.is_empty() {
-        return None;
+    let h = normalize_tag(hint);
+    match h.as_str() {
+        "zh" | "cmn" => Some(Language::Chinese),
+        "en" => Some(Language::English),
+        "ja" => Some(Language::Japanese),
+        "ko" => Some(Language::Korean),
+        "yue" => Some(Language::Yue),
+        _ => None,
     }
-    if h.starts_with("zh") || h.starts_with("cmn") {
-        return Some(Language::Chinese);
-    }
-    if h.starts_with("en") {
-        return Some(Language::English);
-    }
-    if h.starts_with("ja") {
-        return Some(Language::Japanese);
-    }
-    if h.starts_with("ko") {
-        return Some(Language::Korean);
-    }
-    if h.starts_with("yue") {
-        return Some(Language::Yue);
-    }
-    None
 }
 
 /// **这一段文本到底是什么语种** —— **检测优先，提示兜底**。
@@ -332,6 +368,37 @@ mod tests {
         assert_eq!(parse_language_hint("yue-Hant-HK"), Some(Language::Yue));
         assert_eq!(parse_language_hint("ru"), None);
         assert_eq!(parse_language_hint(""), None);
+    }
+    #[test]
+    fn a_hint_is_normalized_before_it_is_matched() {
+        // ⚠️ **承重**：客户端写死界面语言（zh-CN）而用户用英文问 ⇒ ⇒
+        // 归一后是 "zh" ⇒ ⇒ 但**检测优先** ⇒ ⇒ 仍然英文（判据在 resolve 那条）。
+        assert_eq!(normalize_tag("zh-CN"), "zh");
+        assert_eq!(normalize_tag("EN-us"), "en");
+        assert_eq!(normalize_tag("  zh  "), "zh");
+        assert_eq!(normalize_tag("yue-Hant-HK"), "yue");
+        assert_eq!(normalize_tag("pt_BR"), "pt");
+        assert_eq!(normalize_tag(""), "");
+    }
+
+    #[test]
+    fn a_prefix_is_not_a_language() {
+        // ⚠️ **承重**：前缀匹配会把「zhongwen」（拼音）当成中文 ⇒ ⇒
+        // 英文内容被喂进中文族 ⇒ ⇒ **胡话**（失败长得像成功）。
+        assert_eq!(parse_language_hint("zhongwen"), None);
+        assert_eq!(parse_language_hint("engineering"), None);
+        assert_eq!(parse_language_hint("english"), None);
+        // ⚠️ 但**真的**是语种的那种写法照旧认（不许把口子收得过头）。
+        assert_eq!(parse_language_hint("en_US"), Some(Language::English));
+        assert_eq!(parse_language_hint("cmn-Hans"), Some(Language::Chinese));
+    }
+
+    #[test]
+    fn the_normalization_cases_are_the_ones_the_cross_repo_gate_pins() {
+        // ⚠️ 这张表**跨仓闸逐字比对**（Rust ⇄ Dart）⇒ ⇒ 口径漂移即红。
+        for (tag, expected) in LANGUAGE_TAG_CASES {
+            assert_eq!(normalize_tag(tag).as_str(), *expected, "tag={tag}");
+        }
     }
 
     #[test]
