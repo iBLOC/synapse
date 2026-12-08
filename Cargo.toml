@@ -13,7 +13,7 @@ repository = "https://github.com/ibloc/synapse"
 homepage = "https://ibloc.github.io/synapse/"
 
 [workspace]
-members = ["crates/privacy", "crates/modalities"]
+members = ["crates/privacy", "crates/modalities", "crates/languages"]
 resolver = "3"
 
 [dependencies]
