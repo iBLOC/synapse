@@ -588,5 +588,66 @@ mod tests {
             .expect("标准形状：result.artifacts[0].parts[0].text");
         assert_eq!(text, "v=0\r\nanswer");
     }
+
+    /// ⚠️ **端到端一枪**（2026-12-09）：端脑**逐字**发的那份请求 ⇒ ⇒ 到叶区
+    /// 这一侧 ⇒ ⇒ 答出**真 answer**（标准 artifacts 形状）⇒ ⇒ 而**会话 id 在
+    /// 上下文里** ⇒ ⇒ 多设备同场靠它分组。
+    #[tokio::test]
+    async fn the_offer_request_the_telencephalon_sends_gets_a_real_answer() {
+        struct Echo {
+            seen: std::sync::Arc<std::sync::Mutex<Option<serde_json::Value>>>,
+        }
+
+        #[async_trait::async_trait]
+        impl crate::lobe::StatelessSkill for Echo {
+            async fn handle(
+                &self,
+                ctx: Box<dyn crate::lobe::SkillContext>,
+            ) -> Result<crate::lobe::SkillOutput, String> {
+                *self.seen.lock().unwrap() = ctx.extra().cloned();
+                Ok(crate::lobe::SkillOutput {
+                    updated_history_summary: None,
+                    payload: serde_json::Value::String("v=0\r\nreal-answer".to_string()),
+                    audio_url: None,
+                })
+            }
+
+            fn skill_id(&self) -> &'static str {
+                "webrtc/offer"
+            }
+        }
+
+        let seen: std::sync::Arc<std::sync::Mutex<Option<serde_json::Value>>> =
+            std::sync::Arc::new(std::sync::Mutex::new(None));
+        let mut skills = crate::lobe::StatelessSkillRouter::new();
+        skills.register(std::sync::Arc::new(Echo { seen: seen.clone() }));
+
+        // ⚠️ **端脑逐字的那一份** —— 端脑调家族级这一份 ⇒ ⇒ 形状不会各写各的。
+        let body = crate::a2a::webrtc::webrtc_offer_request("session-abc", "v=0-offer");
+
+        let out = handle_send(std::sync::Arc::new(skills), body).await;
+
+        let text = out
+            .get("result")
+            .and_then(|r| r.get("artifacts"))
+            .and_then(|a| a.as_array())
+            .and_then(|a| a.first())
+            .and_then(|a| a.get("parts"))
+            .and_then(|p| p.as_array())
+            .and_then(|p| p.first())
+            .and_then(|p| p.get("text"))
+            .and_then(|t| t.as_str())
+            .expect("标准形状：result.artifacts[0].parts[0].text");
+        assert_eq!(text, "v=0\r\nreal-answer");
+
+        // ⚠️ **会话 id 必须到 skill 手里** —— 多设备同场（手机／ESP32／电脑）
+        // ⇒ ⇒ 颞叶按它分组 ⇒ ⇒ agent 的话**所有设备都听得到**。
+        let ctx = seen.lock().unwrap().clone().expect("skill 必须拿到上下文");
+        assert_eq!(
+            ctx.get("session_id").and_then(|v| v.as_str()),
+            Some("session-abc"),
+            "会话 id 必须进 skill 的上下文（端脑把 params.id 设成会话 id）"
+        );
+    }
 }
 

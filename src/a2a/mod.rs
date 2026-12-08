@@ -21,6 +21,12 @@ pub mod card;
 pub mod extension;
 pub mod protocol;
 
+/// **WebRTC 信令那一跳的契约** —— 端脑发、颞叶收（见模块文档）。
+///
+/// ⚠️ 归**家族级 crate** 是因为「发侧形状」原来只有端脑一份手搓的
+/// ⇒ ⇒ 它把 `params.id` 设成随机 task id ⇒ ⇒ 颞叶按会话分组那一格是空的。
+pub mod webrtc;
+
 /// Structured tool-event channel for the A2A wire — see the module docs
 /// for why the official `StreamResponse` enum alone cannot carry a tool
 /// call.
