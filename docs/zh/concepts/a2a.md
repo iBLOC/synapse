@@ -173,6 +173,11 @@ ADK 于是报出
 把终态事件放回去，同一支探针读到的是 `SYNAPSE_REPLIED_OK` 且没有错误。
 同一个客户端、同一条对端代码路径，**唯一变量就是终态事件**。
 
+> **2026-12-09 实测**（`google-adk` 2.16.0、`a2a-sdk` 1.4.1）：SDK 客户端
+> 解析出了卡片、把任务回读成 `COMPLETED`（答复 `SYNAPSE_REPLIED_OK`），
+> 去掉版本头的负控被 `VersionNotSupportedError` 拒掉，而
+> `RemoteA2aAgent` 报 `LIVE_ROUND_OK True` —— 修前那个假对端仍然失败。
+
 ### ADK 作服务端
 
 `examples/adk_interop_agent/` 是一个能直接跑的 ADK agent ⇒ ⇒ 反过来的

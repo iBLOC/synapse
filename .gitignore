@@ -7,3 +7,8 @@ node_modules/
 docs/.vitepress/dist/
 docs/.vitepress/cache/
 .mimosa/
+
+# Python 互通探针与 ADK agent 模板跑起来会落这两个运行时目录
+# ⇒ ⇒ 不许它们被 `git add -A` 带进提交（仓里只有 examples/ 下这两个 Python 件）
+__pycache__/
+examples/adk_interop_agent/interop_agent/.adk/

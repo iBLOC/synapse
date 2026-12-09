@@ -20,7 +20,7 @@ title: ADK 2.0 兼容
 | 官方事件／路由／节点命名 | **已支持** | `synapse::adk::workflow::{event, route, node}` |
 | A2A v1.0 协议面 | **已支持** | `synapse::a2a` |
 | A2A 扩展协商 | **已支持** | `synapse::a2a::extension` |
-| 与官方 ADK SDK 互通 | **部分已验** —— A2A v1.0 那条线**仓内已验**（真 socket）；**跨实现**的 Python 探针**本轮未跑**（要装 `google-adk` ⇒ ⇒ **判不了**，不是红） | `synapse::a2a`、`examples/a2a_sdk_probe.py`、`examples/adk_remote_probe.py` |
+| 与官方 ADK SDK 互通 | **已验** —— 仓内（真 socket）**加上跨实现**、**两个方向**（2026-12-09 复测） | `synapse::a2a`、`examples/a2a_sdk_probe.py`、`examples/adk_remote_probe.py`、`examples/a2a_interop_client.rs` |
 | 旧 BSP 图引擎（`compose::graph` 一族） | **已退役** | 随 `dc76107`（即 P4a 那一刀，落地 2026-11-27）删除 |
 | ADK 1.x 多 agent 族（`adk::multiagent`） | **已退役** | 随 `dc76107`（即 P4a 那一刀）删除 |
 
@@ -161,11 +161,19 @@ python examples/adk_remote_probe.py
 > ⇒ ⇒ 读数来自**与被测者不同的实现**。它们需要装 `google-adk`
 > ⇒ ⇒ **不**进离线 CI 闸。
 >
-> **Python 那一腿的状态。** 两个探针在写这一页的那一轮里**没有跑** ——
-> 它们要装 `google-adk`，而本仓 CI 不装它 ⇒ ⇒ 那一腿在这里是**判不了**
-> （既没验，也不是红）。仓内**已验**的是：A2A v1.0 那条线本身（真 socket、
-> 官方方法名、扩展协商），以及**接缝** —— ADK 2.0 的 workflow 运行时能经那条
-> 线被呼叫到终态。
+> **Python 那一腿的状态 —— 2026-12-09 实测。** 两个探针对着活的
+> `a2a_interop_server` 复跑了一次（`google-adk` 2.16.0 ＋
+> `a2a-sdk` 1.4.1）：Google 自己的客户端解析出了 v1.0 卡片、走了默认
+> 客户端路径、把落库的任务回读成 `COMPLETED` 且答复是
+> `SYNAPSE_REPLIED_OK`；去掉 `A2A-Version` 头的**负控**被
+> `VersionNotSupportedError` 拒掉。ADK 的 `RemoteA2aAgent` 读到
+> `LIVE_ROUND_OK True` 且没有错误 —— 而它**进程内那个「修前」假对端**仍报
+> `A2A response stream ended before task t-pre-fix reached a terminal state.`
+> ⇒ ⇒ 终态事件是唯一变量。**另一个方向**（Synapse 当客户端、官方 ADK 当对端）
+> 也测了：`PEER_REPLY ADK_OFFLINE_OK INTEROP PROBE` ＋
+> `STREAM_REPLY ADK_OFFLINE_OK INTEROP PROBE`，**不需要 key**。
+> 但它仍要装 `google-adk` ⇒ ⇒ 那一腿**留在离线 CI 闸外** ——
+> 是**手工跑的读数**，不是**流水线读数**。
 
 ## 已退役的那几族
 
@@ -211,6 +219,6 @@ cargo run --example adk2_workflow
 - **跨框架传 ADK 2.0 的事件流** —— 官方事件形状已实现，但跨框架目前**只**
   交换最终产物；事件流需要一层事件方言，那一层还不存在。
 - **协作模式**（`chat` / `task` / `single_turn`），同上。
-- **把外部 ADK agent 当成一个叶区接进来** —— 协议面有了、两个方向的探针
-  **也在仓里**（本轮**未跑** —— 它们需要装 `google-adk`），但**还没有**对应的
-  叶区注册入口。
+- **把外部 ADK agent 当成一个叶区接进来** —— 协议面有了、**两个方向**现在
+  都实测过（2026-12-09：官方 ADK 服务端对 Synapse 自己的客户端回的是
+  `ADK_OFFLINE_OK`），但**还没有**对应的叶区注册入口。

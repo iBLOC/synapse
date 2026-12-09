@@ -191,6 +191,13 @@ With the terminal event in place the same probe reads
 `SYNAPSE_REPLIED_OK` and no error. Same client, same peer code path;
 the terminal event is the only variable.
 
+> **Measured 2026-12-09** (`google-adk` 2.16.0, `a2a-sdk` 1.4.1):
+> the SDK client resolved the card and read the task back `COMPLETED`
+> with `SYNAPSE_REPLIED_OK`, the header-less negative control was
+> rejected with `VersionNotSupportedError`, and `RemoteA2aAgent`
+> reported `LIVE_ROUND_OK True` — while the pre-fix peer control still
+> failed with the truncated-stream error above.
+
 ### ADK as the server
 
 `examples/adk_interop_agent/` is a ready-to-run ADK agent, so the other

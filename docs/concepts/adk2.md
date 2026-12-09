@@ -24,7 +24,7 @@ which parts have been retired, and how to reproduce each claim.
 | Official event / route / node names | **Supported** | `synapse::adk::workflow::{event, route, node}` |
 | A2A v1.0 protocol surface | **Supported** | `synapse::a2a` |
 | A2A extension negotiation | **Supported** | `synapse::a2a::extension` |
-| Interop with official ADK SDKs | **Partly verified** — the A2A v1.0 wire is verified in-repo (real sockets); the cross-implementation Python probes were **not run** (they need `google-adk` ⇒ *unjudgeable*, not red) | `synapse::a2a`, `examples/a2a_sdk_probe.py`, `examples/adk_remote_probe.py` |
+| Interop with official ADK SDKs | **Verified** — in-repo (real sockets) **and** cross-implementation, **both directions** (re-measured 2026-12-09) | `synapse::a2a`, `examples/a2a_sdk_probe.py`, `examples/adk_remote_probe.py`, `examples/a2a_interop_client.rs` |
 | Legacy BSP graph engine (`compose::graph` family) | **Retired** | removed in `dc76107` (the P4a cut, landed 2026-11-27) |
 | ADK 1.x multi-agent family (`adk::multiagent`) | **Retired** | removed in `dc76107` (the P4a cut) |
 
@@ -183,13 +183,21 @@ python examples/adk_remote_probe.py
 > test. They need `google-adk` installed and are therefore not part of
 > the offline CI gate.
 >
-> **Status of the Python leg.** The two probes were **not run** in the round
-> that produced this page — they need `google-adk` installed, and this
-> repository's CI does not install it ⇒ ⇒ that leg is **unjudgeable** here:
-> neither verified, nor red. What *is* verified in-repo is the A2A v1.0 wire
-> itself (real sockets, the official method names, extension negotiation)
-> and the seam — the ADK 2.0 workflow runtime reachable over that wire and
-> reaching a terminal state.
+> **Status of the Python leg — measured 2026-12-09.** Both probes were
+> re-run against a live `a2a_interop_server`, with `google-adk` 2.16.0
+> and `a2a-sdk` 1.4.1. Google's own client resolved the v1.0 card, took
+> the default client path, and read the persisted task back as
+> `COMPLETED` with the answer `SYNAPSE_REPLIED_OK`; the negative
+> control (the `A2A-Version` header removed) was rejected with
+> `VersionNotSupportedError`. ADK's `RemoteA2aAgent` read
+> `LIVE_ROUND_OK True` with no error — while its in-process pre-fix peer
+> still produced `A2A response stream ended before task t-pre-fix reached
+> a terminal state.` ⇒ ⇒ the terminal event is the only variable. The
+> other direction (Synapse as the client, an official ADK server as the
+> peer) was measured too: `PEER_REPLY ADK_OFFLINE_OK INTEROP PROBE` and
+> `STREAM_REPLY ADK_OFFLINE_OK INTEROP PROBE`, key-free.
+> They still need `google-adk` installed, so that leg stays **outside**
+> the offline CI gate — a hand-run reading, not a pipeline one.
 
 ## The retired families
 
@@ -241,6 +249,6 @@ Stated so that "ADK 2.0 compatible" is not read as more than it is:
   that does not exist yet.
 - **Collaboration modes** (`chat` / `task` / `single_turn`), as above.
 - **Running an external ADK agent as a lobe.** The protocol surface for
-  it exists and the probes are written to exercise both directions (they
-  were **not run** in this round — they need `google-adk`), but there is
-  no lobe registration entry point for it yet.
+  it exists and both directions are now measured (2026-12-09: an official
+  ADK server answered `ADK_OFFLINE_OK` to Synapse's own client), but
+  there is no lobe registration entry point for it yet.
