@@ -44,7 +44,7 @@ pub enum AgentStreamEvent {
 
     /// Multi-agent routing decision (e.g. a supervisor picks a sub-agent).
     ///
-    /// ⚠️ **2026-11-20（P4a 刀）**：原来这里逐字点名 `RouterSupervisor`／
+    /// ⚠️ **P4a 刀（分期表记 2026-11-20；落地提交 `dc76107` 的作者日期是 2026-11-27）**：原来这里逐字点名 `RouterSupervisor`／
     /// `HandoffSupervisor` ⇒ ⇒ 那两个类型随旧引擎退休 ⇒ ⇒ **事件形状留着**
     /// （那是**线上协议**，改名字会打断读它的人）⇒ ⇒ 但**别再照着那些名字去找实现**。
     RouteDecision { supervisor: String, target: String, reason: String },

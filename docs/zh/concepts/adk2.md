@@ -20,9 +20,9 @@ title: ADK 2.0 兼容
 | 官方事件／路由／节点命名 | **已支持** | `synapse::adk::workflow::{event, route, node}` |
 | A2A v1.0 协议面 | **已支持** | `synapse::a2a` |
 | A2A 扩展协商 | **已支持** | `synapse::a2a::extension` |
-| 与官方 ADK SDK 互通 | **已支持**（探针已验） | `examples/a2a_sdk_probe.py`、`examples/adk_remote_probe.py` |
-| 旧 BSP 图引擎（`compose::graph` 一族） | **已退役** | 随 `dc76107` 删除 |
-| ADK 1.x 多 agent 族（`adk::multiagent`） | **已退役** | 随 P4a 那刀删除 |
+| 与官方 ADK SDK 互通 | **部分已验** —— A2A v1.0 那条线**仓内已验**（真 socket）；**跨实现**的 Python 探针**本轮未跑**（要装 `google-adk` ⇒ ⇒ **判不了**，不是红） | `synapse::a2a`、`examples/a2a_sdk_probe.py`、`examples/adk_remote_probe.py` |
+| 旧 BSP 图引擎（`compose::graph` 一族） | **已退役** | 随 `dc76107`（即 P4a 那一刀，落地 2026-11-27）删除 |
+| ADK 1.x 多 agent 族（`adk::multiagent`） | **已退役** | 随 `dc76107`（即 P4a 那一刀）删除 |
 
 ## workflow 运行时
 
@@ -160,6 +160,12 @@ python examples/adk_remote_probe.py
 > Python 探针是**跨实现**那一半：它用 Google 自己的客户端与服务端说话
 > ⇒ ⇒ 读数来自**与被测者不同的实现**。它们需要装 `google-adk`
 > ⇒ ⇒ **不**进离线 CI 闸。
+>
+> **Python 那一腿的状态。** 两个探针在写这一页的那一轮里**没有跑** ——
+> 它们要装 `google-adk`，而本仓 CI 不装它 ⇒ ⇒ 那一腿在这里是**判不了**
+> （既没验，也不是红）。仓内**已验**的是：A2A v1.0 那条线本身（真 socket、
+> 官方方法名、扩展协商），以及**接缝** —— ADK 2.0 的 workflow 运行时能经那条
+> 线被呼叫到终态。
 
 ## 已退役的那几族
 
@@ -205,5 +211,6 @@ cargo run --example adk2_workflow
 - **跨框架传 ADK 2.0 的事件流** —— 官方事件形状已实现，但跨框架目前**只**
   交换最终产物；事件流需要一层事件方言，那一层还不存在。
 - **协作模式**（`chat` / `task` / `single_turn`），同上。
-- **把外部 ADK agent 当成一个叶区接进来** —— 协议面有了、两个方向的探针也在，
-  但**还没有**对应的叶区注册入口。
+- **把外部 ADK agent 当成一个叶区接进来** —— 协议面有了、两个方向的探针
+  **也在仓里**（本轮**未跑** —— 它们需要装 `google-adk`），但**还没有**对应的
+  叶区注册入口。

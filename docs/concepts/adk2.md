@@ -24,9 +24,9 @@ which parts have been retired, and how to reproduce each claim.
 | Official event / route / node names | **Supported** | `synapse::adk::workflow::{event, route, node}` |
 | A2A v1.0 protocol surface | **Supported** | `synapse::a2a` |
 | A2A extension negotiation | **Supported** | `synapse::a2a::extension` |
-| Interop with official ADK SDKs | **Supported** (probe-verified) | `examples/a2a_sdk_probe.py`, `examples/adk_remote_probe.py` |
-| Legacy BSP graph engine (`compose::graph` family) | **Retired** | removed in `dc76107` |
-| ADK 1.x multi-agent family (`adk::multiagent`) | **Retired** | removed in the P4a cut |
+| Interop with official ADK SDKs | **Partly verified** — the A2A v1.0 wire is verified in-repo (real sockets); the cross-implementation Python probes were **not run** (they need `google-adk` ⇒ *unjudgeable*, not red) | `synapse::a2a`, `examples/a2a_sdk_probe.py`, `examples/adk_remote_probe.py` |
+| Legacy BSP graph engine (`compose::graph` family) | **Retired** | removed in `dc76107` (the P4a cut, landed 2026-11-27) |
+| ADK 1.x multi-agent family (`adk::multiagent`) | **Retired** | removed in `dc76107` (the P4a cut) |
 
 ## The workflow runtime
 
@@ -182,6 +182,14 @@ python examples/adk_remote_probe.py
 > so the reading comes from a different implementation than the one under
 > test. They need `google-adk` installed and are therefore not part of
 > the offline CI gate.
+>
+> **Status of the Python leg.** The two probes were **not run** in the round
+> that produced this page — they need `google-adk` installed, and this
+> repository's CI does not install it ⇒ ⇒ that leg is **unjudgeable** here:
+> neither verified, nor red. What *is* verified in-repo is the A2A v1.0 wire
+> itself (real sockets, the official method names, extension negotiation)
+> and the seam — the ADK 2.0 workflow runtime reachable over that wire and
+> reaching a terminal state.
 
 ## The retired families
 
@@ -233,5 +241,6 @@ Stated so that "ADK 2.0 compatible" is not read as more than it is:
   that does not exist yet.
 - **Collaboration modes** (`chat` / `task` / `single_turn`), as above.
 - **Running an external ADK agent as a lobe.** The protocol surface for
-  it exists and the probes exercise both directions, but there is no
-  lobe registration entry point for it yet.
+  it exists and the probes are written to exercise both directions (they
+  were **not run** in this round — they need `google-adk`), but there is
+  no lobe registration entry point for it yet.

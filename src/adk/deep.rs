@@ -231,7 +231,7 @@ impl<M: BaseChatModel + Send + Sync + 'static> Agent for DeepAgent<M> {
 
 /// Legacy LLM-based router.
 ///
-/// ⚠️ **2026-11-20（P4a 刀）**：这一族原来让路给
+/// ⚠️ **P4a 刀（分期表记 2026-11-20；落地提交 `dc76107` 的作者日期是 2026-11-27）**：这一族原来让路给
 /// `crate::adk::multiagent::RouterSupervisor`（用结构化 tool call 做多轮路由）
 /// ⇒ ⇒ 那一个**零消费方** ⇒ ⇒ 随旧引擎一起退休 ⇒ ⇒ **现在这里就是唯一
 /// 一个 supervisor 实现**（要新写多 agent 协调，从这儿长，别再另造一套）。

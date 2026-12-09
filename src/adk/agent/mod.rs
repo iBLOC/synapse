@@ -1,7 +1,7 @@
 use crate::schema::Message;
 use async_trait::async_trait;
 
-// ⚠️ **2026-11-20（P4a 刀）**：这一族原来还挂着 `react/`（GraphReAct 那一族）
+// ⚠️ **P4a 刀（分期表记 2026-11-20；落地提交 `dc76107` 的作者日期是 2026-11-27）**：这一族原来还挂着 `react/`（GraphReAct 那一族）
 // ⇒ ⇒ 它是旧 BSP 图引擎**唯一的**消费方 ⇒ ⇒ 随 `compose::graph` 一起退休
 // ⇒ ⇒ **现在 `Agent` 那个 trait 在这里是独一份**（没有第二个 agent 运行时）。
 pub use crate::adk::stream::{AgentStream, AgentStreamEvent};

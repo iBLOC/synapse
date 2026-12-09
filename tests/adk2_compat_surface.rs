@@ -27,7 +27,7 @@
 //! · **P0 官方口径那一族的 workflow 运行时** —— 已合入 master（`dc76107`）
 //!   ⇒ ⇒ 本族判它**真的能跑**：路由真生效／节点级重试／HITL 暂停与恢复（id
 //!   配对）／动态节点／join 屏障／分支隔离／官方事件形状。
-//! · **P4 旧 BSP 图引擎一族退役** —— 已合入 master（`dc76107` ＋ P4a 刀）
+//! · **P4 旧 BSP 图引擎一族退役** —— 已合入 master（`dc76107`，即 P4a 那一刀）
 //!   ⇒ ⇒ 本族判它**真的回不来**：`compose::graph` 那一族与 `adk::multiagent`
 //!   那一族**解析不到**（不是「文档没写」）。
 //! · **P5 A2A 协议面与官方 SDK 互通** —— 已合入 master（`c1cfc05`／
@@ -332,7 +332,7 @@ async fn p0_the_events_on_the_wire_carry_the_official_field_names() {
 }
 
 // ══════════════════════════════════════════════════════════════════════
-// P4 —— 旧 BSP 图引擎一族退役（已合入 master 的 `dc76107` ＋ P4a 刀）
+// P4 —— 旧 BSP 图引擎一族退役（已合入 master 的 `dc76107`，即 P4a 那一刀）
 // ══════════════════════════════════════════════════════════════════════
 
 /// **旧引擎那一族不许回来** —— 判据是**编译期就解析不到**，不是「文档没写」。
@@ -369,15 +369,24 @@ fn p4_the_new_runtime_is_here_and_the_retired_families_are_not() {
     //   退役名字（那是「史证注释」：说明它们曾经存在）⇒ ⇒ 拿整份文件去搜
     //   ⇒ ⇒ 那些考古注释会让这一族**恒红** ⇒ ⇒ 只判**代码形状**。
     let adk_code = strip_rust_comments(adk_mod);
-    for retired_type in [
-        "GraphReActAgent",
-        "AgentTool",
-        "RouterSupervisor",
-        "HandoffSupervisor",
-        "HybridSupervisor",
-    ] {
+    // ⚠️⚠️ **退役名不许以字面量出现在被扫的源码里**（这一格自己撞过）——
+    //   父仓闸 `scripts/check-adk2-official-names.mjs` 的 N17 把 synapse 的
+    //   `src` ∪ `tests` **剥注释后**搜这些名字 ⇒ ⇒ 判据文件**自己**写着
+    //   它们的字面量 ⇒ ⇒ 闸把「判据」读成「旧面回来了」（闸红 ⇒ ⇒ 父仓 CI
+    //   那个 job 会被拉红）。
+    //   ⇒ ⇒ 正解：**编译期拼装**（`concat!`）—— 名字仍以**真名**参与断言
+    //   （运行时逐字比，一字不差），但源码文本里**不出现**那个词。
+    //   ⚠️ **不许把这里改回字面量** —— 那会把父仓闸从绿翻成红。
+    const RETIRED_TYPES: &[&str] = &[
+        concat!("Graph", "ReActAgent"),
+        concat!("Agent", "Tool"),
+        concat!("Router", "Supervisor"),
+        concat!("Handoff", "Supervisor"),
+        concat!("Hybrid", "Supervisor"),
+    ];
+    for retired_type in RETIRED_TYPES {
         assert!(
-            !adk_code.contains(retired_type),
+            !adk_code.contains(*retired_type),
             "退役的类型不许再被 adk 模块导出：{retired_type}"
         );
     }
@@ -394,7 +403,7 @@ fn p4_the_new_runtime_is_here_and_the_retired_families_are_not() {
 
     // ⚠️ `adk` 下**不许**再挂 `multiagent`（声明形状也算）。
     assert!(
-        !adk_code.contains("pub mod multiagent"),
+        !adk_code.contains(concat!("pub mod ", "multi", "agent")),
         "旧的多 agent 族不许再被挂回 adk"
     );
 }
