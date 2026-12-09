@@ -126,13 +126,17 @@ pub struct RetrieveOptions {
 ```rust
 use std::sync::Arc;
 use synapse::components::document::Document;
-use synapse::components::transformer::RecursiveCharacterTextSplitter;
-use synapse::components::embedding::OpenAIEmbedding;
-use synapse::components::rag::{InMemoryVectorStore, InMemoryIndexer, InMemoryRetriever, RetrieveOptions};
+use synapse::components::transformer::{DocumentTransformer, RecursiveCharacterTextSplitter};
+use synapse::components::embedding::openai::OpenAIEmbedding;
+use synapse::components::indexer::Indexer;
+use synapse::components::rag::{InMemoryVectorStore, InMemoryIndexer, InMemoryRetriever};
+use synapse::components::retriever::{RetrieveOptions, Retriever};
+use synapse::transport::native::ReqwestHttpClient;
 
 let splitter = RecursiveCharacterTextSplitter::new(1000, 200);
 let embedder: Arc<dyn synapse::components::embedding::Embedding> = Arc::new(
-    OpenAIEmbedding::new("text-embedding-3-small", "sk-..."),
+    OpenAIEmbedding::new(Arc::new(ReqwestHttpClient::default()), "sk-...")
+        .with_model("text-embedding-3-small"),
 );
 
 let store = Arc::new(InMemoryVectorStore::new());
@@ -140,8 +144,8 @@ let indexer = InMemoryIndexer::new(store.clone(), embedder.clone());
 let retriever = InMemoryRetriever::new(store.clone(), embedder.clone());
 
 let docs = vec![
-    Document::text("doc1", long_text_1),
-    Document::text("doc2", long_text_2),
+    Document::text("doc1", "first document body"),
+    Document::text("doc2", "second document body"),
 ];
 
 let chunks = splitter.transform(docs).await?;

@@ -42,7 +42,7 @@ It is the canonical transport for A2A when the public network is untrusted (mult
 
 Replace the four-line `TcpListener` dance with a single call:
 
-```rust,no_run
+```rust
 use synapse::transport::ziti;
 
 # async fn run(router: axum::Router) -> anyhow::Result<()> {

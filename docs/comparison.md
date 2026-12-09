@@ -15,7 +15,7 @@ protocols, and WASM sandboxing.
 | Language | Rust | Python/JS | Go | Python/TypeScript |
 | Governance | Apache 2.0 | MIT | Apache 2.0 | Linux Foundation |
 | Runnable composition | ✅ | ✅ | ✅ | ✅ |
-| Graph workflows | ✅ | ✅ (LangGraph) | ✅ | ✅ |
+| Graph workflows (ADK 2.0 runtime) | ✅ | ✅ (LangGraph) | ✅ | ✅ |
 | ReAct agent (multi-turn) | ✅ | ✅ | ✅ | ✅ |
 | Streaming | ⚠️ Partial | ✅ Full | ✅ | ✅ |
 | Tool middleware | ✅ | ✅ | ✅ | ✅ Event-driven |
@@ -26,7 +26,7 @@ protocols, and WASM sandboxing.
 | RAG vector stores | ⚠️ InMemory only | ✅ 100+ | ⚠️ Few | ⚠️ External |
 | Embedding providers / Embedding provider | ⚠️ 3 (OpenAI/Anthropic/Azure) | ✅ Many | ✅ Many | ✅ 10+ |
 | LLM providers / LLM provider | ⚠️ 3 | ✅ Many | ✅ Many | ✅ 10+ |
-| Multi-agent | ✅ 4 patterns | ✅ | ✅ | ✅ |
+| Multi-agent | ✅ one graph (ADK 2.0) | ✅ | ✅ | ✅ |
 | MCP | ✅ stdio + HTTP | ✅ | ❌ | ✅ Native |
 | A2A protocol | ✅ | ❌ | ❌ | ✅ Native |
 | WASM deployment | ✅ Native | ❌ | ❌ | ❌ |
@@ -38,7 +38,7 @@ protocols, and WASM sandboxing.
 | Declarative YAML orchestration | ❌ | ⚠️ Partial | ⚠️ | ✅ |
 | Built-in caching | ❌ | ✅ | ⚠️ | ✅ |
 | Constraint enforcement | ❌ | ❌ | ❌ | ✅ |
-| Tests | ~310 | N/A | N/A | N/A |
+| Tests | 557 (lib) | N/A | N/A | N/A |
 
 ## Synapse's Unique Strengths
 

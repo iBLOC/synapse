@@ -137,7 +137,7 @@ a2a_call(
 ) -> i32  // status code: 0 ok, negative on error
 ```
 
-向指定 peer 发送 A2A `SendMessageRequest`（该 peer 必须出现在 `a2a_peers` 配置中）。实际的 HTTP 调用由宿主用原生 `a2a-rs` client SDK 完成，因为 WASM 无法驱动 `reqwest`。`SendMessageResponse` JSON 写入 `out_ptr`，长度写入 `out_len_ptr`。
+向指定 peer 发送 A2A `SendMessageRequest`（该 peer 必须出现在 `a2a_peers` 配置中）。实际的 HTTP 调用由宿主用原生 `a2a-client-lf` SDK（a2a-rs 项目）完成，因为 WASM 无法驱动 `reqwest`。`SendMessageResponse` JSON 写入 `out_ptr`，长度写入 `out_len_ptr`。
 
 从 agent 视角看这是同步调用。对响应较慢的 peer，agent 应当（SHOULD）把它 `tokio::spawn` 出去并 await 结果。
 

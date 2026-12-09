@@ -6,8 +6,8 @@
   "type": "module",
   "scripts": {
     "dev": "vitepress dev",
-    "build": "vitepress build && node ./scripts/postbuild.mjs",
-    "build:pages": "node ./scripts/write-base.mjs && vitepress build && node ./scripts/postbuild.mjs",
+    "build": "node ./scripts/sync-root-docs.mjs && vitepress build && node ./scripts/postbuild.mjs",
+    "build:pages": "node ./scripts/write-base.mjs && node ./scripts/sync-root-docs.mjs && vitepress build && node ./scripts/postbuild.mjs",
     "preview": "vitepress preview"
   },
   "devDependencies": {

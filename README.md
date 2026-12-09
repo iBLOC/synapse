@@ -3,11 +3,11 @@
 **Rust-based intelligent agent development framework** — 对标 LangChain / Eino，提供 LLM agent、RAG、MultiAgent、MCP、A2A、WASM 隔离、ACP、lobe 等核心能力。
 *Rust intelligent-agent development framework — provides LLM agents, RAG, MultiAgent, MCP, A2A, WASM sandboxing, ACP, lobe lifecycle glue, and more.*
 
-[![Tests](https://img.shields.io/badge/tests-292%20passing-brightgreen)]()
+[![Tests](https://img.shields.io/badge/tests-557%20passing-brightgreen)]()
 [![Rust](https://img.shields.io/badge/rust-1.85%2B-blue)]()
 [![License](https://img.shields.io/badge/license-Apache_2.0-blue.svg)](LICENSE)
 
-📖 **完整文档 Full documentation:** <https://ibloc.github.io/synapse/> · 本地构建 *build locally*: `cd docs && mdbook serve`
+📖 **完整文档 Full documentation:** <https://ibloc.github.io/synapse/> · 本地构建 *build locally*: `cd docs && npm install && npm run dev`（VitePress / VitePress）
 
 ---
 
@@ -15,19 +15,19 @@
 
 | 能力 / Capability | 状态 / Status | 说明 / Description |
 |------|:------:|------|
-| Runnable / Graph / Chain | ✅ | 可组合执行原语 / Composable execution primitives |
-| GraphReActAgent | ✅ | Graph-based 多轮 ReAct / Multi-turn graph-based ReAct |
-| ToolsNode | ✅ | 工具调用节点 / Tool-call node |
+| Runnable（流式内核 / streaming kernel） | ✅ | 可组合执行原语 / Composable execution primitives |
+| **ADK 2.0 workflow 运行时 / runtime** | ✅ | `synapse::adk::workflow` —— 节点 ＋ 边 ＋ 显式路由 / nodes + edges + explicit routing |
+| **ADK 2.0 节点族 / node family** | ✅ | `AgentNode`／`ToolNode`／`FunctionNode`／`RouterNode`／`JoinNode`／`HumanNode`／`DynamicNode` |
 | DocumentTransformer + 3 chunkers | ✅ | Character / Recursive / Markdown |
 | Embedding (OpenAI) + RAG (InMemory) | ✅ | 余弦相似度 + threshold 过滤 / Cosine similarity + threshold |
 | **MCP client** (stdio) | ✅ | Model Context Protocol — client role |
 | **MCP server** | ✅ | 把 Synapse 工具暴露为 MCP server / Expose Synapse tools as an MCP server |
-| **A2A 协议 / A2A protocol** (a2a-rs v0.4) | ✅ | Agent-to-Agent 通信 / Communication (JSON-RPC + SSE) |
+| **A2A 协议 / A2A protocol**（官方 SDK / official SDK） | ✅ | Agent-to-Agent 通信 / Communication (JSON-RPC + SSE) |
 | **A2A metadata wire-forwarding** | ✅ | `__encephalon_meta_v1__` 通道 / Channel |
 | WasiHttpClient (wasip2) | ✅ | WASM 隔离运行时支持 (含 SSE) / WASM sandbox runtime (incl. SSE) |
 | **End-to-end streaming** | ✅ | `AgentStreamEvent` 全链路 / End-to-end pipeline, 取消可中断 / cancellation-aware |
 | OpenAIClient + AnthropicClient | ✅ | 多 LLM provider / Multi-LLM provider |
-| **MultiAgent 4 模式 / 4 modes** | ✅ | Router / Orchestrator / Handoff / **Hybrid** |
+| **图式协调 / graph coordination** | ✅ | 协调用**一张图**表达（`RouterNode`／`AgentNode`／`JoinNode`／`HumanNode`）/ coordination as one graph |
 | **Document 统一 / Unified `Document`** | ✅ | 单一类型 / Single type |
 | **ACP client** *(feature = `acp`)* | ✅ | 驱动 opencode / claude-code-acp / codex-acp 走 stdio JSON-RPC |
 | **`transport::ziti`** *(feature = `ziti`)* | ✅ | 零信任 A2A over OpenZiti dark services |
@@ -40,11 +40,11 @@
 
 > 其他框架没有的 / Things other frameworks don't have.
 
-- **A2A 协议 / A2A protocol** — 通过官方 `a2a-rs` SDK 实现标准 A2A v1.0 (跨进程 agent 通信, JSON-RPC over SSE) / Cross-process agent communication via the official a2a-rs SDK.
+- **A2A 协议 / A2A protocol** — 通过官方 SDK（`a2a-lf`／`a2a-server-lf`／`a2a-client-lf`）实现标准 A2A v1.0 (跨进程 agent 通信, JSON-RPC over SSE) / Cross-process agent communication via the official SDK.
 - **WASM 隔离 / WASM sandboxing** — `WasiHttpClient` 让 agent 在端脑（Telencephalon）WASM 沙箱中运行，HTTP 走 wasi::http（不依赖 native reqwest）/ Agents run inside a Telencephalon (端脑) WASM sandbox; HTTP goes through `wasi::http` (no native reqwest dependency).
 - **End-to-end streaming** — `AgentStreamEvent` 单总线, 贯穿 LLM provider → agent → multi-agent → A2A wire / Single bus from LLM provider through agent, multi-agent, and A2A wire.
 - **WASM agent ABI v1** — `synapse_abi_version=1` 稳定 ABI, 编译为 `wasm32-wasip2` 即可被任意 supervisor 加载 / Stable ABI; compile to `wasm32-wasip2` and any supervisor can load it.
-- **MultiAgent 4 模式全覆盖 / 4-mode coverage** — Router（LLM 路由 / LLM routing）、Orchestrator（分解并行 / decompose + parallel）、Handoff（对话切换 / conversation transfer）、Hybrid（路由 + handoff 组合 / router + handoff composite）.
+- **ADK 2.0 的图式协调 / graph coordination** — 协调不再是四个各自实现的「模式」⇒ ⇒ 一张图里用节点与显式路由表达：`RouterNode`（路由）／`AgentNode`（子 agent）／`JoinNode`（合并）／`HumanNode`（人机门）⇒ ⇒ 口径见 [ADK 2.0 兼容](docs/concepts/adk2.md).
 - **ACP client** — 复用官方 `agent-client-protocol` 2.2 SDK，把 opencode / claude-code-acp / codex-acp 的 stdio JSON-RPC 流接成普通 `AgentStreamEvent`，让 Synapse 复用现有 agent 抽象驱动任何 ACP-speaking 编码 agent / Reuse the official `agent-client-protocol` 2.2 SDK; surface opencode / claude-code-acp / codex-acp stdio JSON-RPC as ordinary `AgentStreamEvent`s so Synapse can drive any ACP-speaking coding agent through its existing agent abstractions.
 - **`transport::ziti`** — 零信任 A2A over OpenZiti dark services（替代明文 mTLS over LAN）/ Zero-trust A2A over OpenZiti dark services (alternative to plaintext mTLS over LAN). 公网 IP 完全不可见 / Public IP is invisible.
 - **`synapse::lobe`** — 10 行代码搭一个 stateless skill executor + A2A server，注册到 encephalon / 10-line boilerplate for a stateless skill executor with an A2A server, registered with encephalon.
@@ -53,127 +53,165 @@
 
 ## 🚀 快速开始 / Quick Start
 
-### 1. Runnable + Chain
+### 1. ADK 2.0 workflow 运行时（路由 ＋ 节点）
 
 ```rust
-use synapse::compose::chain::Chain;
-// Coming soon: simplified API
+use std::sync::Arc;
+use serde_json::Value;
+use synapse::adk::workflow::prelude::*;
+
+let mut wf = Workflow::new("my-workflow");
+wf.add_node(
+    "router",
+    Arc::new(RouterNode::new("router", |_ctx, _input| async move {
+        Ok((Value::Null, vec!["BUG".to_string()]))
+    })),
+);
+wf.add_node(
+    "bug",
+    Arc::new(FunctionNode::new("bug", |_ctx, _input| async move {
+        Ok(Value::String("BUG".into()))
+    })),
+);
+// 只有命中的那条边被激活（路由真生效）/ only the matching edge is activated
+wf.route("router", vec![(Route::string("BUG"), "bug")]);
+
+let outcome = wf.run(Value::Null).await?;
 ```
 
-### 2. GraphReActAgent（多轮 ReAct / Multi-turn ReAct）
+可跑的完整版：`cargo run --example adk2_workflow`（**零 key、零网络**）。
+
+### 2. 多 agent 协调（图式：一张图 ＋ 显式路由）
 
 ```rust
-use synapse::adk::agent::react::GraphReActAgent;
-use synapse::components::model::OpenAIModel;
+use std::sync::Arc;
+use serde_json::Value;
+use synapse::adk::workflow::prelude::*;
 
-let model = Arc::new(OpenAIModel::new("gpt-4", "your-key"));
-let agent = GraphReActAgent::builder()
-    .name("assistant")
-    .with_model(model)
-    .with_tool(Arc::new(my_tool))
-    .max_steps(5)
-    .build()?;
+// 一张子图先包成 agent（WorkflowAgent 实现 Agent trait）
+let mut sub = Workflow::new("sub");
+sub.add_node(
+    "work",
+    Arc::new(FunctionNode::new("work", |_ctx, _input| async move {
+        Ok(Value::String("DONE".into()))
+    })),
+);
+sub.entry("work");
+
+let mut wf = Workflow::new("coordination");
+// 子图当节点用（AgentNode）/ a graph as a node
+wf.add_node(
+    "worker",
+    Arc::new(AgentNode::new("worker", Arc::new(WorkflowAgent::new(sub)))),
+);
+// join 屏障：等上游都到了再合并 / fan-in barrier
+wf.add_node("merge", Arc::new(JoinNode::new("merge")));
+wf.link("worker", "merge");
 ```
 
 ### 3. RAG + Chunking
 
 ```rust
-use synapse::components::transformer::RecursiveCharacterTextSplitter;
-use synapse::components::rag::InMemoryIndexer;
-use synapse::components::embedding::OpenAIEmbedding;
+use std::sync::Arc;
+use synapse::components::document::Document;
+use synapse::components::embedding::openai::OpenAIEmbedding;
+// `Indexer` trait lives in `components::indexer` (not in `components::rag`)
+use synapse::components::indexer::Indexer;
+use synapse::components::rag::{InMemoryIndexer, InMemoryVectorStore};
+use synapse::components::transformer::{DocumentTransformer, RecursiveCharacterTextSplitter};
+use synapse::transport::native::ReqwestHttpClient;
 
 let splitter = RecursiveCharacterTextSplitter::new(1000, 200);
-let chunks = splitter.transform(long_docs).await?;
+let docs = vec![Document::new("doc-1", "hello world", "text/plain")];
+let chunks = splitter.transform(docs).await?;
 
-let embedder = Arc::new(OpenAIEmbedding::new("text-embedding-3-small", "key"));
+let store = Arc::new(InMemoryVectorStore::new());
+// embedding needs an HTTP client + key; the model is set with `.with_model(..)`
+let embedder = Arc::new(
+    OpenAIEmbedding::new(Arc::new(ReqwestHttpClient::default()), "your-api-key")
+        .with_model("text-embedding-3-small"),
+);
 let indexer = InMemoryIndexer::new(store, embedder);
 indexer.index(chunks).await?;
 ```
 
-### 4. MultiAgent — Router (LLM 路由 / LLM-driven routing)
+### 4. 人机门 ＋ 节点级重试（HumanNode / RetryConfig）
 
 ```rust
-use synapse::adk::multiagent::RouterSupervisor;
+use std::sync::Arc;
+use serde_json::Value;
+use synapse::adk::workflow::prelude::*;
 
-let supervisor = RouterSupervisor::builder("supervisor", model)
-    .add_agent(researcher_agent)
-    .add_agent(writer_agent)
-    .build();
+let mut wf = Workflow::new("hitl");
+// 人工节点把图**暂停**；interruptId 把「这次提问」与「这次回答」配对
+wf.add_node("ask", Arc::new(HumanNode::new("ask", "approve?")));
+wf.add_node(
+    "after",
+    Arc::new(FunctionNode::new("after", |_ctx, _input| async move {
+        Ok(Value::String("AFTER".into()))
+    })),
+);
+wf.link("ask", "after");
 
-let result = supervisor.run(input).await?;
-// LLM 通过 tool call 决定调用哪个 sub-agent / The LLM picks the sub-agent via tool calls.
+// 节点级重试挂在**节点**上，不是挂在整张图上
+let mut flaky = FunctionNode::new("flaky", |_ctx, _input| async move {
+    Ok(Value::String("FLAKY_OK".into()))
+});
+flaky.config_mut().with_retry_config(RetryConfig::new(3));
+wf.add_node("flaky", Arc::new(flaky));
 ```
 
-### 5. MultiAgent — Orchestrator (并行 dispatch + synthesize)
+> **退役说明。** 旧的「MultiAgent 四模式」（Router／Orchestrator／Handoff／Hybrid）
+> 与旧 BSP 图引擎那一族（`GraphReActAgent`／`ToolsNode`／`compose::graph` …）
+> **已随 ADK 2.0 收口整体退役** —— 协调改用**图**来表达 ⇒ ⇒
+> 口径见 [ADK 2.0 兼容](docs/concepts/adk2.md)（中英两套）。
 
-```rust
-use synapse::adk::multiagent::OrchestratorAgent;
-
-let orchestrator = OrchestratorAgent::builder("orchestrator", model)
-    .add_agent(researcher_agent)
-    .add_agent(analyst_agent)
-    .add_agent(writer_agent)
-    .build();
-// LLM 一次 dispatch 多个 sub-agent (parallel tool calls)，
-// 然后合成最终答案 / Dispatch several sub-agents in parallel tool calls,
-// then synthesize the final answer.
-```
-
-### 6. MultiAgent — Handoff (对话切换 / Conversation transfer)
-
-```rust
-use synapse::adk::multiagent::HandoffSupervisor;
-
-let supervisor = HandoffSupervisor::builder("supervisor")
-    .add_agent("billing", billing_agent)   // 通过 event.action.transfer_to 转移
-    .add_agent("refund", refund_agent)
-    .add_agent("tech", tech_agent)
-    .entry_point("billing")
-    .max_handoffs(5)
-    .build();
-// Sub-agent 通过返回 action.transfer_to 决定何时 handoff / Sub-agents decide when to hand off
-// by returning action.transfer_to.
-```
-
-### 7. MultiAgent — Hybrid (LLM 路由 + handoff)
-
-```rust
-use synapse::adk::multiagent::HybridSupervisor;
-
-let supervisor = HybridSupervisor::builder("hybrid", model)
-    .add_agent("billing", billing_agent)
-    .add_agent("refund", refund_agent)
-    .max_handoffs(5)
-    .build();
-// LLM 先路由到 billing，billing 可 handoff 到 refund，
-// 之后 LLM 合成最终答案 / LLM routes to billing, billing can hand off to refund,
-// then LLM synthesizes the final answer.
-```
-
-### 8. MCP — Client (stdio) / Client role over stdio
+### 5. MCP — Client (stdio) / Client role over stdio
 
 ```rust
 use synapse::mcp::StdioMcpClient;
 
 let mut client = StdioMcpClient::spawn("python3", &["mcp_server.py"])?;
-client.initialize().await?;
-let tools = client.list_tools().await?;
+// 这两个是**同步**调用（stdio 往返在函数内完成）/ both are synchronous calls
+client.initialize()?;
+let tools = client.list_tools()?;
 
 // Tools 包装为 Synapse InvokableTool：
 // Wrap tools as a Synapse InvokableTool:
-// use synapse::mcp::tool::McpToolAdapter;
+// use synapse::mcp::McpToolAdapter;
 ```
 
-### 9. MCP — Server / Server role (new)
+### 6. MCP — Server / Server role (new)
 
 ```rust
-use synapse::mcp::server::McpServer;
+use synapse::mcp::server::SimpleMcpServer;
+use synapse::mcp::types::{McpCallToolResult, McpContent, McpTextContent};
+use synapse::mcp::{McpResult, ToolHandler};
+
 // 把 Synapse 工具挂到 MCP server 上，让外部 MCP client (Claude Desktop 等) 调用
 // Mount Synapse tools on an MCP server so external MCP clients (Claude Desktop, etc.)
 // can call them.
+struct EchoHandler;
+
+#[async_trait::async_trait]
+impl ToolHandler for EchoHandler {
+    async fn execute(&self, arguments: serde_json::Value) -> McpResult<McpCallToolResult> {
+        let text = arguments
+            .get("input")
+            .and_then(|v| v.as_str())
+            .unwrap_or("no input");
+        Ok(McpCallToolResult {
+            content: vec![McpContent::Text(McpTextContent { text: text.to_string() })],
+            is_error: false,
+        })
+    }
+}
+
+let server = SimpleMcpServer::new("my-server", "0.1.0")
+    .with_tool("echo", "echo the input", None, EchoHandler);
 ```
 
-### 10. A2A — Host a Synapse agent / Host a Synapse agent as an A2A server
+### 7. A2A — Host a Synapse agent / Host a Synapse agent as an A2A server
 
 ```rust
 use synapse::a2a::server::A2AServerBuilder;
@@ -181,20 +219,26 @@ use synapse::a2a::card::AgentCard;
 use std::sync::Arc;
 
 let agent: Arc<dyn synapse::adk::agent::Agent> = todo!();
-let card = AgentCard::new("my-agent", "A helpful assistant");
+let card = AgentCard::new("my-agent", "A helpful assistant", "http://0.0.0.0:8080", "1.0.0");
 A2AServerBuilder::new(agent, card)
     .bind("0.0.0.0:8080".parse()?)
     .serve().await?;
 ```
 
+### 8. A2A — Call a remote peer / 调用远端 A2A peer
+
 ```rust
 // Call a remote A2A peer / 调用远端 A2A peer:
 let client = synapse::a2a::client::A2AClient::new("https://peer.example.com").await?;
-let stream = client.send_message_stream(synapse::schema::Message::user("hi")).await?;
+// 官方 SDK 的方法名是 `SendMessage`／`SendStreamingMessage`／`GetTask`
+// `send_message_stream` is an async fn ⇒ ⇒ `.await?` hands back the `StreamReader`
+let mut stream = client
+    .send_message_stream(synapse::schema::Message::user("hi"))
+    .await?;
 while let Some(event) = stream.next().await { /* ... */ }
 ```
 
-### 11. ACP client — drive an external coding agent *(feature = `acp`)*
+### 9. ACP client — drive an external coding agent *(feature = `acp`)*
 
 ```rust,no_run
 # #[cfg(feature = "acp")]
@@ -214,27 +258,38 @@ while let Some(ev) = events.next().await {
 
 详见 / See [`src/acp/mod.rs`](src/acp/mod.rs) 顶部的模块文档 (Wire model + 为什么用官方 SDK + 已知缺口)。
 
-### 12. `synapse::lobe` — stateless skill + A2A in 10 lines
+### 10. `synapse::lobe` — stateless skill + A2A in 10 lines
 
 ```rust,no_run
-use synapse::lobe::{LobeApp, StatelessSkill, SkillContext, SkillOutput};
+use std::sync::Arc;
+use synapse::lobe::{LobeApp, SkillContext, SkillOutput, StatelessSkill};
 
 struct EchoSkill;
 
+// 一个 skill = 一个 async 函数（`handle`）＋ 一个 id（`skill_id`）
+// A skill = one async fn (`handle`) plus one id (`skill_id`).
 #[async_trait::async_trait]
 impl StatelessSkill for EchoSkill {
-    type Input = String;
-    type Output = String;
-    async fn run(&self, input: Self::Input, _ctx: &SkillContext) -> SkillOutput<Self::Output> {
-        SkillOutput::ok(input)
+    async fn handle(&self, _ctx: Box<dyn SkillContext>) -> Result<SkillOutput, String> {
+        Ok(SkillOutput::text("echo"))
+    }
+
+    fn skill_id(&self) -> &'static str {
+        "echo"
     }
 }
 
 #[tokio::main]
-async fn main() -> anyhow::Result<()> {
-    LobeApp::new("echo", "Echo skill")
+async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    LobeApp::builder()
+        .name("echo")
+        .description("Echo skill")
+        .bind("0.0.0.0:9101")
         .skill(Arc::new(EchoSkill))
-        .serve("0.0.0.0:9101").await?;
+        .build()
+        .run()
+        .await
+        .map_err(|e| -> Box<dyn std::error::Error + Send + Sync> { e.into() })?;
     Ok(())
 }
 ```
@@ -251,12 +306,10 @@ async fn main() -> anyhow::Result<()> {
 │  Adk (Agent Development Kit)                                │
 │   ├─ Agent trait                                            │
 │   ├─ ChatModelAgent (LLM agent + tools)                     │
-│   ├─ GraphReActAgent (graph-based)                          │
-│   └─ MultiAgent                                             │
-│      ├─ RouterSupervisor (LLM-driven)                       │
-│      ├─ OrchestratorAgent (parallel)                        │
-│      ├─ HandoffSupervisor (transfer)                        │
-│      └─ HybridSupervisor (router+handoff)                   │
+│   └─ workflow (ADK 2.0 runtime)                             │
+│      ├─ Workflow / WorkflowAgent (a graph is an agent)       │
+│      ├─ AgentNode / ToolNode / FunctionNode / RouterNode     │
+│      └─ JoinNode / HumanNode / DynamicNode                  │
 ├─────────────────────────────────────────────────────────────┤
 │  Components                                                 │
 │   ├─ Model: OpenAI, Anthropic, custom                       │
@@ -325,14 +378,15 @@ async fn main() -> anyhow::Result<()> {
 ## 🧪 测试 / Tests
 
 ```bash
-cargo test                           # default features — 292 tests
+cargo test                           # default features — 557 lib tests
 cargo test --features acp            # +9 ACP client tests
 cargo test --features ziti           # +Ziti transport tests
 cargo test --all-features            # everything
 ```
 
-**301 tests passing with `--features acp`, 292 default**（截至 2026-10-10，含 9 个 ACP 单测、9 个 synapse::lobe 集成测试、双标准模型 list 单测等）。
-*As of 2026-10-10: 301 tests passing with `--features acp`, 292 default (incl. 9 ACP unit tests, 9 synapse::lobe integration tests, dual-standard model listing tests).*
+**557 个 lib 单测全绿**（截至 2026-12-09，`cargo test --offline --lib`）＋ 集成目标**逐个**跑全绿
+⇒ ⇒ 数字以当次读数为准，别抄旧数（一次跑全部集成目标在本机会 OOM ⇒ ⇒ 逐目标跑）。
+*557 lib unit tests green as of 2026-12-09 (`cargo test --offline --lib`); the integration targets are run one by one (a single all-targets run OOMs on this machine).*
 
 ```bash
 cargo test --lib providers          # provider catalog + retry policy
@@ -344,14 +398,13 @@ cargo test --lib transport          # HttpClient trait + native/wasi impls
 ## 🚀 可运行示例 / Runnable Examples
 
 ```bash
-cargo run --example simple_agent       # 最小 agent / minimal agent
-cargo run --example agent_with_tools   # 自定义 tool / custom tool
-cargo run --example react_agent        # 多轮对话 / multi-turn chat
-cargo run --example rag_pipeline       # RAG 流水线 / RAG pipeline
+cargo run --example adk2_workflow              # ADK 2.0 workflow 运行时（零 key 零网络）
+cargo run --example rag_pipeline               # RAG 流水线 / RAG pipeline
+cargo run --example a2a_interop_server -- 9099  # A2A 服务端（给官方 ADK 客户端打）
 ```
 
-四个示例都在 `examples/` 下，由 `cargo build --examples` 编译把关；把源码里的 `sk-...` 换成你的 key（或用 `.with_base_url` 指向本地服务）即可运行。
-*All four live under `examples/`, compiled by `cargo build --examples`; replace the `sk-...` placeholder with your key (or point `.with_base_url` at a local server) to run them.*
+可运行示例都在 `examples/` 下，由 `cargo build --examples` 编译把关；其中 `adk2_workflow` **零 key、零网络**（CI 可跑），其余按各自源码顶部的说明准备环境变量。
+*Runnable examples live under `examples/`, compiled by `cargo build --examples`; `adk2_workflow` needs no key and no network (CI can run it), the others document their own setup.*
 
 ---
 
@@ -433,6 +486,9 @@ cargo build --release --target wasm32-wasip2  # 产出可加载的 .wasm / produ
 ### v0.1 — Initial release
 
 - Runnable / Chain / GraphReActAgent / ToolsNode / Document / Embedding / RAG / MCP client (stdio) / A2A / WasiHttpClient / 4-mode MultiAgent.
+  （**这一行是 v0.1 的历史** ⇒ ⇒ 其中 `GraphReActAgent`／`ToolsNode`／4-mode MultiAgent 与旧 BSP 图引擎
+  已随 ADK 2.0 收口**整体退役** ⇒ ⇒ 现在那一族是 `synapse::adk::workflow` ⇒ ⇒
+  见 [ADK 2.0 兼容](docs/concepts/adk2.md)。）
 
 ---
 

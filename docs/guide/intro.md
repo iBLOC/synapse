@@ -13,9 +13,9 @@ and WASM sandboxing.
 
 | Capability | Synapse | LangChain | Eino |
 |------------|---------|-----------|------|
-| Runnable/Graph/Chain | ✅ | ✅ | ✅ |
+| Runnable / ADK 2.0 graph workflows | ✅ | ✅ | ✅ |
 | ReAct Agent (multi-turn) | ✅ | ✅ | ✅ |
-| MultiAgent patterns | ✅ (4 modes) | ✅ | ✅ |
+| Multi-agent coordination | ✅ (one graph) | ✅ | ✅ |
 | RAG with chunking | ✅ (4 splitters) | ✅ | ✅ |
 | MCP (Model Context Protocol) | ✅ | ✅ | ❌ |
 | A2A (Agent-to-Agent) | ✅ | ❌ | ❌ |
@@ -28,9 +28,9 @@ and WASM sandboxing.
 - **A2A protocol** — First-class cross-process agent communication
 - **ACP client** — Drive external coding agents (opencode, claude-code, codex) as normal Synapse streams
 - **WASM isolation** — Run agents in `wasi` sandboxes (Telencephalon runtime)
-- **MultiAgent 4-mode coverage** — Router, Orchestrator, Handoff, Hybrid
+- **Graph coordination (ADK 2.0 runtime)** — coordination is one graph: `RouterNode` / `AgentNode` / `JoinNode` / `HumanNode`
 - **Type-safe Rust API** — No Python runtime overhead, async-native
-- **292 tests** — Comprehensive unit + integration coverage, all mocked
+- **557 lib tests** — Comprehensive unit coverage (`cargo test --offline --lib`, 2026-12-09)
 
 ## When to Use Synapse?
 
@@ -48,8 +48,8 @@ Use Synapse when you need:
 
 - **Version:** 0.1.0
 - **License:** Apache 2.0
-- **Tests:** 292 passing
-- **Production-ready components:** Core agent/RAG/MCP/A2A/MultiAgent
+- **Tests:** 557 passing
+- **Production-ready components:** Core agent / RAG / MCP / A2A / ADK 2.0 workflow
 - **Stable APIs:** Yes (semver respected)
 
 ## Where to Go Next

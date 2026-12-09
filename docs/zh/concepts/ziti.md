@@ -40,7 +40,7 @@ A2A 在公网不可信时（多云、边缘网关、on-prem ↔ cloud）的标�
 
 把四行 `TcpListener` 模板换成一次调用：
 
-```rust,no_run
+```rust
 use synapse::transport::ziti;
 
 # async fn run(router: axum::Router) -> anyhow::Result<()> {

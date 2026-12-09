@@ -17,9 +17,9 @@ hero:
 
 features:
   - title: 🚀 生产可用的核心
-    details: Runnable、Graph、Chain、ReAct Agent。292 个测试全部通过。Apache 2.0 协议。
-  - title: 🤖 4 种 MultiAgent 模式
-    details: Router、Orchestrator、Handoff、Hybrid。支持嵌套组合，LLM 驱动与规则式并存。
+    details: Runnable ＋ ADK 2.0 的 workflow 运行时。557 个 lib 单测全绿。Apache 2.0 协议。
+  - title: 🕸️ 图式协调
+    details: 协调用**一张图**表达 —— `RouterNode`、`AgentNode`、`JoinNode`、`HumanNode`（ADK 2.0 运行时）。
   - title: 📚 开箱即用的 RAG
     details: 4 种 chunker（Character/Recursive/Markdown/Token）、OpenAI embedding、内存向量库。
   - title: 🔌 MCP + A2A + ACP
@@ -42,9 +42,9 @@ features:
 
 | 能力 | Synapse | LangChain | Eino |
 |------------|---------|-----------|------|
-| Runnable/Graph/Chain | ✅ | ✅ | ✅ |
+| Runnable / ADK 2.0 图工作流 | ✅ | ✅ | ✅ |
 | 多轮 ReAct Agent | ✅ | ✅ | ✅ |
-| MultiAgent 模式 | ✅（4 种模式） | ✅ | ✅ |
+| 多 agent 协调 | ✅（一张图） | ✅ | ✅ |
 | 带 chunking 的 RAG | ✅（4 种 splitter） | ✅ | ✅ |
 | MCP（模型上下文协议） | ✅ | ✅ | ❌ |
 | A2A（Agent 到 Agent） | ✅ | ❌ | ❌ |
@@ -57,10 +57,10 @@ Synapse 的独特优势：
 - A2A 协议 —— 一等公民的跨进程 agent 通信，带持久化 task 存储
 - ACP 客户端 —— 把外部编码 agent（opencode、claude-code、codex）接成普通的 Synapse 流
 - WASM 隔离 —— agent 跑在 `wasi` 沙箱里（端脑 Telencephalon runtime）
-- MultiAgent 四种模式全覆盖 —— Router、Orchestrator、Handoff、Hybrid
+- 图式协调（ADK 2.0 运行时）—— 协调用一张图表达：`RouterNode`／`AgentNode`／`JoinNode`／`HumanNode`
 - MCP Server —— 用 `SimpleMcpServer` 构建自定义 MCP server
 - 类型安全的 Rust API —— 无 Python runtime 开销，原生异步
-- 292 个测试 —— 完整的单元 + 集成测试覆盖，全部 mock
+- 557 个 lib 单测 —— 单元覆盖（`cargo test --offline --lib`，2026-12-09）
 
 ## 下一步
 

@@ -44,27 +44,34 @@ synapse::lobe/
 
 ## 快速开始
 
-```rust,no_run
+```rust
 use std::sync::Arc;
-use synapse::lobe::{LobeApp, StatelessSkill, SkillContext, SkillOutput};
-use serde_json::json;
+use synapse::lobe::{LobeApp, SkillContext, SkillOutput, StatelessSkill};
 
 struct EchoSkill;
 
 #[async_trait::async_trait]
 impl StatelessSkill for EchoSkill {
-    type Input = String;
-    type Output = String;
-    async fn run(&self, input: Self::Input, _ctx: &SkillContext) -> SkillOutput<Self::Output> {
-        SkillOutput::ok(input)
+    async fn handle(&self, _ctx: Box<dyn SkillContext>) -> Result<SkillOutput, String> {
+        Ok(SkillOutput::text("echo"))
+    }
+
+    fn skill_id(&self) -> &'static str {
+        "echo"
     }
 }
 
 #[tokio::main]
-async fn main() -> anyhow::Result<()> {
-    LobeApp::new("echo", "Echo skill")
+async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    LobeApp::builder()
+        .name("echo")
+        .description("Echo skill")
+        .bind("0.0.0.0:9101")
         .skill(Arc::new(EchoSkill))
-        .serve("0.0.0.0:9101").await?;
+        .build()
+        .run()
+        .await
+        .map_err(|e| -> Box<dyn std::error::Error + Send + Sync> { e.into() })?;
     Ok(())
 }
 ```

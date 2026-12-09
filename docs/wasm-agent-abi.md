@@ -155,7 +155,7 @@ a2a_call(
 
 Sends an A2A `SendMessageRequest` to the named peer (which must
 appear in `a2a_peers` config). The host performs the actual HTTP
-call with native `a2a-rs` client SDK, since WASM cannot drive
+call with the native `a2a-client-lf` SDK (a2a-rs project), since WASM cannot drive
 `reqwest`. Returns the `SendMessageResponse` JSON in `out_ptr`
 and the length in `out_len_ptr`.
 

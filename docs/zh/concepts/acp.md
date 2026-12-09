@@ -47,7 +47,7 @@ cargo test   -p synapse --features acp --lib acp
 
 ## 快速开始
 
-```rust,no_run
+```rust
 # #[cfg(feature = "acp")]
 # async fn run() -> Result<(), synapse::acp::AcpError> {
 use synapse::acp::{AcpAgentSpec, AcpClient};

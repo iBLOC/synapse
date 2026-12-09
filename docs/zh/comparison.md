@@ -13,7 +13,7 @@ Synapse 的定位是 LangChain、Eino 和 BeeAI 的 Rust 原生替代方案，�
 | 语言 | Rust | Python/JS | Go | Python/TypeScript |
 | 治理 | Apache 2.0 | MIT | Apache 2.0 | Linux Foundation |
 | 可运行组合 | ✅ | ✅ | ✅ | ✅ |
-| 图工作流 | ✅ | ✅ (LangGraph) | ✅ | ✅ |
+| 图工作流（ADK 2.0 运行时） | ✅ | ✅ (LangGraph) | ✅ | ✅ |
 | ReAct agent（多轮） | ✅ | ✅ | ✅ | ✅ |
 | 流式 | 部分 | 完整 | ✅ | ✅ |
 | 工具中间件 | ✅ | ✅ | ✅ | 事件驱动 |
@@ -24,7 +24,7 @@ Synapse 的定位是 LangChain、Eino 和 BeeAI 的 Rust 原生替代方案，�
 | RAG 向量存储 | 仅 InMemory | ✅ 100+ | 较少 | 外部 |
 | Embedding providers / Embedding provider | ⚠️ 3 (OpenAI/Anthropic/Azure) | 众多 | 众多 | ✅ 10+ |
 | LLM providers / LLM provider | ⚠️ 3 | 众多 | 众多 | ✅ 10+ |
-| 多 Agent | 4 种模式 | ✅ | ✅ | ✅ |
+| 多 Agent | 一张图（ADK 2.0） | ✅ | ✅ | ✅ |
 | MCP | ✅ stdio + HTTP | ✅ | ❌ | 原生 |
 | A2A 协议 | ✅ | ❌ | ❌ | 原生 |
 | WASM 部署 | 原生 | ❌ | ❌ | ❌ |
@@ -36,7 +36,7 @@ Synapse 的定位是 LangChain、Eino 和 BeeAI 的 Rust 原生替代方案，�
 | 声明式 YAML 编排 | ❌ | 部分 | ⚠️ | ✅ |
 | 内置缓存 | ❌ | ✅ | ⚠️ | ✅ |
 | 约束执行 | ❌ | ❌ | ❌ | ✅ |
-| 测试 | ~310 | N/A | N/A | N/A |
+| 测试 | 557（lib） | N/A | N/A | N/A |
 
 ## Synapse 的独特优势
 

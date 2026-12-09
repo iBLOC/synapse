@@ -17,9 +17,9 @@ hero:
 
 features:
   - title: 🚀 Production-Ready Core
-    details: Runnable, Graph, Chain, ReAct Agent. 292 tests passing. Apache 2.0.
-  - title: 🤖 4 MultiAgent Patterns
-    details: Router, Orchestrator, Handoff, Hybrid. Nested composition. LLM-driven and rule-based.
+    details: Runnable + the ADK 2.0 workflow runtime. 557 lib tests green. Apache 2.0.
+  - title: 🕸️ Graph Coordination
+    details: Coordination as one graph — `RouterNode`, `AgentNode`, `JoinNode`, `HumanNode` (ADK 2.0 runtime).
   - title: 📚 RAG Out of the Box
     details: 4 chunkers (Character/Recursive/Markdown/Token), OpenAI embedding, in-memory vector store.
   - title: 🔌 MCP + A2A + ACP
@@ -42,9 +42,9 @@ features:
 
 | Capability | Synapse | LangChain | Eino |
 |------------|---------|-----------|------|
-| Runnable/Graph/Chain | ✅ | ✅ | ✅ |
+| Runnable / ADK 2.0 graph workflows | ✅ | ✅ | ✅ |
 | ReAct Agent (multi-turn) | ✅ | ✅ | ✅ |
-| MultiAgent patterns | ✅ (4 modes) | ✅ | ✅ |
+| Multi-agent coordination | ✅ (one graph) | ✅ | ✅ |
 | RAG with chunking | ✅ (4 splitters) | ✅ | ✅ |
 | MCP (Model Context Protocol) | ✅ | ✅ | ❌ |
 | A2A (Agent-to-Agent) | ✅ | ❌ | ❌ |
@@ -57,10 +57,10 @@ features:
 - **A2A protocol** — First-class cross-process agent communication with persistent task storage
 - **ACP client** — Drive external coding agents (opencode, claude-code, codex) as normal Synapse streams
 - **WASM isolation** — Run agents in `wasi` sandboxes (Telencephalon runtime)
-- **MultiAgent 4-mode coverage** — Router, Orchestrator, Handoff, Hybrid
+- **Graph coordination (ADK 2.0 runtime)** — coordination is one graph: `RouterNode` / `AgentNode` / `JoinNode` / `HumanNode`
 - **MCP Server** — Build custom MCP servers with `SimpleMcpServer`
 - **Type-safe Rust API** — No Python runtime overhead, async-native
-- **292 tests** — Comprehensive unit + integration coverage, all mocked
+- **557 lib tests** — Comprehensive unit coverage (`cargo test --offline --lib`, 2026-12-09)
 
 ## Where to Go Next
 

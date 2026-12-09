@@ -61,8 +61,8 @@ cd synapse
 # Install Rust (if not installed)
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 
-# Install mdbook for docs (optional)
-cargo install mdbook
+# Docs site (VitePress) — only if you build the docs locally
+cd docs && npm install
 
 # Build and test
 cargo build
@@ -121,7 +121,7 @@ We use [Conventional Commits](https://www.conventionalcommits.org/):
 
 **Examples:**
 ```
-feat(multiagent): HybridSupervisor combines routing + handoff
+feat(workflow): per-node retry lands on the ADK 2.0 runtime
 fix(transformer): MarkdownHeaderSplitter preserves deeper levels
 docs: update user guide for new MCP HTTP transport
 ```

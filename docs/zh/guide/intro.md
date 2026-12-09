@@ -10,9 +10,9 @@ Synapse 是一个基于 Rust 的智能 agent 开发框架，与 LangChain、Eino
 
 | 能力 | Synapse | LangChain | Eino |
 |------------|---------|-----------|------|
-| Runnable/Graph/Chain | ✅ | ✅ | ✅ |
+| Runnable / ADK 2.0 图工作流 | ✅ | ✅ | ✅ |
 | 多轮 ReAct Agent | ✅ | ✅ | ✅ |
-| MultiAgent 模式 | ✅（4 种模式） | ✅ | ✅ |
+| 多 agent 协调 | ✅（一张图） | ✅ | ✅ |
 | 带 chunking 的 RAG | ✅（4 种 splitter） | ✅ | ✅ |
 | MCP（模型上下文协议） | ✅ | ✅ | ❌ |
 | A2A（Agent 到 Agent） | ✅ | ❌ | ❌ |
@@ -25,9 +25,9 @@ Synapse 的独特优势：
   - A2A 协议 —— 一等公民的跨进程 agent 通信
   - ACP 客户端 —— 把外部编码 agent（opencode、claude-code、codex）接成普通的 Synapse 流
   - WASM 隔离 —— agent 跑在 `wasi` 沙箱里（端脑 Telencephalon runtime）
-  - MultiAgent 四种模式全覆盖 —— Router、Orchestrator、Handoff、Hybrid
+  - 图式协调（ADK 2.0 运行时）—— 协调用一张图表达：`RouterNode`／`AgentNode`／`JoinNode`／`HumanNode`
   - 类型安全的 Rust API —— 无 Python runtime 开销，原生异步
-  - 292 个测试 —— 完整的单元 + 集成测试覆盖，全部 mock
+  - 557 个 lib 单测 —— 单元覆盖（`cargo test --offline --lib`，2026-12-09）
 
 ## 什么时候用 Synapse？
 
@@ -45,7 +45,7 @@ Synapse 的独特优势：
 
   - 版本：0.1.0
   - 许可证：Apache 2.0
-  - 测试：292 个全部通过
+  - 测试：557 个 lib 单测全绿
   - 可上生产的组件：核心 agent/RAG/MCP/A2A/MultiAgent
   - API 稳定：是（遵守 semver）
 

@@ -135,7 +135,7 @@ wasm-tools print target/my_agent.wasm | grep -E '^\s*\(\s*export|\(import'
 
 The supervisor does roughly:
 
-```rust,no_run
+```rust
 use synapse::wasm::{WasmRuntime, WasmPackage};
 
 let pkg = WasmPackage::load_wasm_file("dist/my_agent.wasm")?;
