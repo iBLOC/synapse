@@ -171,6 +171,135 @@ pub fn extract_ice_ack(body: &Value) -> Option<IceAck> {
     })
 }
 
+// ── 媒体面那一族（端脑 ⇄ 叶区 的媒体通道）────────────────────────────────
+//
+// ⚠️ **为什么媒体面的线形也归家族级**（2026-12-09，媒体面搬进端脑那一刀）
+// ⇒ ⇒ 用户逐字：「webrtc服务在大脑中 大脑那边的webrtc客户端也在大脑中
+// ⇒ ⇒ 音频转发给颞叶 ……」⇒ ⇒ **端脑持 peer connection**，颞叶只做大脑那一侧
+// ⇒ ⇒ ⇒ 两边之间要有一条**媒体通道** ⇒ ⇒ 那条通道的**线形**不许各写各的
+// ⇒ ⇒ ⇒ 端脑一份、颞叶一份 ⇒ ⇒ 形状迟早对不上 ⇒ ⇒ ⇒ 归这里。
+
+/// 媒体面 skill 名 —— 端脑让叶区**接上媒体通道**的那一腿。
+pub const MEDIA_SKILL: &str = "webrtc/media";
+
+/// 帧的种类：**音频**（裸 Opus 载荷）。
+pub const FRAME_KIND_OPUS: u8 = 1;
+/// 帧的种类：**事件**（这一轮怎么了 —— JSON 文本）。
+pub const FRAME_KIND_EVENT: u8 = 2;
+/// 帧的种类：**回执**（收到几帧音频 —— 判据站在接收方）。
+pub const FRAME_KIND_ACK: u8 = 3;
+
+/// 一帧最多多少字节 —— **离谱的帧长当协议错误**（不许拿它当内存炸弹）。
+pub const MAX_MEDIA_FRAME: usize = 1 << 20;
+
+/// 端脑让叶区**接上媒体通道**的那份请求 —— 同一个会话 id。
+pub fn webrtc_media_request(session_id: &str) -> Value {
+    json!({
+        "jsonrpc": "2.0",
+        "id": session_id,
+        "method": "tasks/send",
+        "params": {
+            "id": session_id,
+            "message": {
+                "metadata": { "skill": MEDIA_SKILL },
+                "role": "user",
+                "parts": [{ "type": "text", "text": session_id }]
+            }
+        }
+    })
+}
+
+/// 媒体帧的线形 —— **[kind: u8][len: u32 大端][payload]**。
+pub fn encode_media_frame(kind: u8, payload: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(5 + payload.len());
+    out.push(kind);
+    out.extend_from_slice(&(payload.len() as u32).to_be_bytes());
+    out.extend_from_slice(payload);
+    out
+}
+
+/// 从缓冲区里**解出**若干帧 —— 解不完整的**留在缓冲区里**等下一段。
+///
+/// ⚠️ **帧长离谱 ⇒ ⇒ 协议错误** —— 不许拿一个 4 GB 的帧长去分配内存。
+pub fn decode_media_frames(buf: &mut Vec<u8>) -> Result<Vec<(u8, Vec<u8>)>, String> {
+    let mut out = Vec::new();
+    loop {
+        if buf.len() < 5 {
+            break;
+        }
+        let kind = buf[0];
+        let len = u32::from_be_bytes([buf[1], buf[2], buf[3], buf[4]]) as usize;
+        if len > MAX_MEDIA_FRAME {
+            buf.clear();
+            return Err(format!("媒体帧长离谱（{len} 字节）⇒ ⇒ 这一格判不了"));
+        }
+        if buf.len() < 5 + len {
+            break;
+        }
+        let payload = buf[5..5 + len].to_vec();
+        buf.drain(..5 + len);
+        out.push((kind, payload));
+    }
+    Ok(out)
+}
+
+#[cfg(test)]
+mod media_tests {
+    use super::*;
+
+    /// ⚠️ **承重**：一帧**编得进、解得出** ⇒ ⇒ 字节逐字相同。
+    #[test]
+    fn a_media_frame_survives_the_round_trip() {
+        let payload = vec![7u8; 1234];
+        let frame = encode_media_frame(FRAME_KIND_OPUS, &payload);
+        assert_eq!(frame.len(), 5 + payload.len());
+        let mut buf = frame.clone();
+        let frames = decode_media_frames(&mut buf).expect("必须解得出");
+        assert_eq!(frames.len(), 1);
+        assert_eq!(frames[0].0, FRAME_KIND_OPUS);
+        assert_eq!(frames[0].1, payload);
+        assert!(buf.is_empty(), "解完必须把缓冲区掏空");
+    }
+
+    /// ⚠️ **半帧不许被当成整帧** —— 解不完整的**留在缓冲区里**。
+    #[test]
+    fn a_half_frame_waits_for_the_rest() {
+        let payload = vec![1u8, 2, 3, 4, 5];
+        let frame = encode_media_frame(FRAME_KIND_OPUS, &payload);
+        let mut buf = frame[..frame.len() - 2].to_vec();
+        let frames = decode_media_frames(&mut buf).expect("半帧不是错误");
+        assert!(frames.is_empty(), "半帧不许被解成整帧");
+        assert_eq!(buf.len(), frame.len() - 2, "半帧必须原样留在缓冲区里");
+    }
+
+    /// ⚠️ **负控**：离谱的帧长 ⇒ ⇒ **协议错误** ⇒ ⇒ 不许去分配内存。
+    #[test]
+    fn an_absurd_frame_length_is_a_protocol_error() {
+        let mut buf = vec![FRAME_KIND_OPUS, 0xFF, 0xFF, 0xFF, 0xFF];
+        let err = decode_media_frames(&mut buf).expect_err("离谱帧长必须报错");
+        assert!(err.contains("离谱"), "{err}");
+    }
+
+    /// ⚠️ **两帧连着来** ⇒ ⇒ 按顺序解出两帧。
+    #[test]
+    fn two_frames_in_a_row_come_out_in_order() {
+        let mut buf = encode_media_frame(FRAME_KIND_OPUS, b"a");
+        buf.extend(encode_media_frame(FRAME_KIND_EVENT, b"{}"));
+        let frames = decode_media_frames(&mut buf).expect("必须解得出");
+        assert_eq!(frames.len(), 2);
+        assert_eq!(frames[0], (FRAME_KIND_OPUS, b"a".to_vec()));
+        assert_eq!(frames[1], (FRAME_KIND_EVENT, b"{}".to_vec()));
+    }
+
+    /// ⚠️ **请求的形状** —— 端脑与颞叶共用这一份 ⇒ ⇒ skill 名不许各写各的。
+    #[test]
+    fn the_media_request_names_the_family_skill() {
+        let body = webrtc_media_request("session-media-1");
+        assert_eq!(body["params"]["message"]["metadata"]["skill"], MEDIA_SKILL);
+        assert_eq!(body["params"]["id"], "session-media-1");
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
