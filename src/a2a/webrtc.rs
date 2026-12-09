@@ -97,6 +97,23 @@ pub fn extract_answer_sdp(body: &Value) -> Option<String> {
         .map(|s| s.to_string())
 }
 
+
+/// **叶区地址 ⇒ ⇒ A2A 入口** —— 端脑转发时要用的那个**完整 endpoint**。
+///
+/// ⚠️ **两种形状都在真链路上出现过**：
+/// · 叶区公布的 url **含** `/api/a2a`（AgentCard 的语义＝**入口**）⇒ ⇒ 补 `/tasks/send`；
+/// · 叶区公布的 url 是 **base**（不含 `/api/a2a`）⇒ ⇒ 补 `/api/a2a/tasks/send`。
+/// ⇒ ⇒ 不许各写各的（端脑一处拼一次、别处拼一次 ⇒ ⇒ 形状迟早对不上）
+/// ⇒ ⇒ 这一族**归这里**。
+pub fn a2a_tasks_send_endpoint(lobe_url: &str) -> String {
+    let base = lobe_url.trim_end_matches('/');
+    if base.ends_with("/api/a2a") {
+        format!("{base}/tasks/send")
+    } else {
+        format!("{base}/api/a2a/tasks/send")
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -189,6 +206,39 @@ mod tests {
             }
         });
         assert_eq!(extract_answer_sdp(&body).as_deref(), Some("v=0-answer"));
+    }
+
+
+    /// ⚠️ **承重**：叶区公布的 url **含** `/api/a2a`（AgentCard 语义＝入口）
+    /// ⇒ ⇒ 不许**再拼一次** `/api/a2a` ⇒ ⇒ 那会打成 /api/a2a/api/a2a/… ⇒ ⇒ 404。
+    #[test]
+    fn an_entry_url_is_not_given_the_api_a2a_prefix_twice() {
+        assert_eq!(
+            a2a_tasks_send_endpoint("http://127.0.0.1:9100/api/a2a"),
+            "http://127.0.0.1:9100/api/a2a/tasks/send"
+        );
+    }
+
+    /// ⚠️ **承重**：叶区公布的 url 是 **base**（老形状）⇒ ⇒ 照样补全。
+    #[test]
+    fn a_base_url_gets_the_full_path() {
+        assert_eq!(
+            a2a_tasks_send_endpoint("http://127.0.0.1:9100"),
+            "http://127.0.0.1:9100/api/a2a/tasks/send"
+        );
+    }
+
+    /// 尾部斜杠不许造出**双斜杠**。
+    #[test]
+    fn a_trailing_slash_does_not_double() {
+        assert_eq!(
+            a2a_tasks_send_endpoint("http://127.0.0.1:9100/"),
+            "http://127.0.0.1:9100/api/a2a/tasks/send"
+        );
+        assert_eq!(
+            a2a_tasks_send_endpoint("http://127.0.0.1:9100/api/a2a/"),
+            "http://127.0.0.1:9100/api/a2a/tasks/send"
+        );
     }
 
     /// ⚠️ **负控**：一坨 JSON **不是** answer —— 端脑原来那句 `body.to_string()`
