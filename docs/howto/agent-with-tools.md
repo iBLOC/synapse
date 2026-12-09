@@ -16,7 +16,6 @@ Build an agent with a `Calculator` tool that the LLM can call.
 use std::sync::Arc;
 use async_trait::async_trait;
 use synapse::components::tool::{BaseTool, InvokableTool, ToolError, ToolResult_};
-use synapse::compose::tool_node::{ToolsNode, ToolsNodeConfig};
 use synapse::schema::ToolInfo;
 
 struct Calculator;
@@ -49,23 +48,27 @@ impl InvokableTool for Calculator {
 }
 ```
 
+For a quick tool, `SimpleTool` takes a closure instead:
+
+```rust
+use synapse::adk::react::SimpleTool;
+
+let calc = Arc::new(SimpleTool::new(
+    "calculator",
+    "Evaluates a basic arithmetic expression.",
+    |args| Ok(format!("result for {args}")),
+));
+```
+
 ## Step 2: Build the Agent
 
 ```rust
 let http = create_default_http_client();
-    let model = Arc::new(OpenAIModel::new(http, "sk-..."));
+let model = Arc::new(OpenAIModel::new(http, "sk-..."));
 
-let tools_node = Arc::new(ToolsNode::new(ToolsNodeConfig {
-    tools: vec![Arc::new(Calculator)],
-    ..Default::default()
-})?);
-
-let agent = GraphReActAgent::builder()
-    .name("math-agent")
-    .with_model(model)
-    .with_tools_node(tools_node)
-    .max_steps(5)
-    .build()?;
+let agent = ChatModelAgent::new("math-agent", "A calculator", model)
+    .with_tools(vec![Arc::new(Calculator) as Arc<Calculator>])
+    .max_iterations(5);
 ```
 
 ## Step 3: Test
@@ -76,27 +79,40 @@ let input = AgentInput {
     enable_streaming: false,
 };
 let event = agent.run(input).await?;
-// Agent will:
-// 1. See the question
-// 2. Decide to call calculator tool
-// 3. Get result "8"
-// 4. Return "5 + 3 = 8"
+// The agent will:
+// 1. see the question
+// 2. decide to call the calculator tool
+// 3. get the result
+// 4. answer "5 + 3 = 8"
 ```
 
 ## Adding Multiple Tools
 
 ```rust
-let agent = GraphReActAgent::builder()
-    .with_model(model)
-    .with_tool(Arc::new(Calculator))
-    .with_tool(Arc::new(WebSearch))
-    .with_tool(Arc::new(CalendarReader))
-    .build()?;
+let agent = ChatModelAgent::new("assistant", "A helpful assistant", model)
+    .with_tools(vec![
+        Arc::new(Calculator) as Arc<Calculator>,
+        Arc::new(WebSearch) as Arc<WebSearch>,
+    ]);
 ```
 
 The LLM picks which tool to call based on the user's question.
 
+## Tools as graph nodes
+
+In the ADK 2.0 workflow runtime, a tool can also be a **node** of its own,
+with its own retry and timeout policy:
+
+```rust
+use synapse::adk::workflow::prelude::*;
+
+wf.add_node(
+    "lookup",
+    Arc::new(ToolNode::new("lookup", Arc::new(Calculator))),
+);
+```
+
 ## Next Steps
 
-- [Multi-turn ReAct Agent](/howto/react-agent) — Handle conversations
-- [Connect to MCP Server](/howto/mcp-server) — Use external tools
+- [Multi-turn ReAct Agent](/howto/react-agent) — handle conversations
+- [Connect to MCP Server](/howto/mcp-server) — use external tools

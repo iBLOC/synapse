@@ -9,11 +9,13 @@ Planned future directions for Synapse.
 ## Current (0.1.x)
 
 - ✅ Core Agent trait
-- ✅ ReAct agent (ChatModelAgent, GraphReActAgent)
-  *✅ ReAct agent（ChatModelAgent、GraphReActAgent）*
+- ✅ ReAct agent (ChatModelAgent)
+  *✅ ReAct agent（ChatModelAgent）*
+- ✅ ADK 2.0 workflow runtime (Workflow, WorkflowAgent, node/route/event families)
+  *✅ ADK 2.0 workflow 运行时（Workflow、WorkflowAgent、node/route/event 一族）*
 - ✅ Tool framework (BaseTool, InvokableTool, EnhancedInvokableTool)
-- ✅ MultiAgent (Router, Orchestrator, Handoff, Hybrid)
-  *✅ MultiAgent（Router、Orchestrator、Handoff、Hybrid）*
+- ✅ MultiAgent as a workflow (routing, fan-out, join, hand-off)
+  *✅ MultiAgent 以图来表达（路由、分发、合并、移交）*
 - ✅ RAG (chunking, embedding, vector store, retriever)
 - ✅ MCP client (stdio + HTTP)
   *✅ MCP client（stdio + HTTP）*

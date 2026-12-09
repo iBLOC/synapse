@@ -48,7 +48,7 @@ pub struct ToolInfo {
 |--------|-------------|
 | Custom `InvokableTool` | 用户自定义工具（Calculator、Search 等） |
 | `McpToolAdapter` | 包装 MCP 工具（stdio 或 HTTP transport） |
-| `AgentTool` | 把任意 `Agent` 包装成工具（用于 MultiAgent） |
+| `AgentNode` | 把任意 `Agent` 当作工作流里的一个节点来跑（ADK 2.0） |
 
 ## 工具中间件
 
@@ -103,4 +103,4 @@ impl InvokableTool for HttpGetTool {
 }
 ```
 
-`McpToolAdapter`、`AgentTool` 等在内部都使用这一模式。
+`McpToolAdapter` 在内部使用这一模式；在 ADK 2.0 的 workflow 运行时里，工具还能**自己当一个节点**（`ToolNode`）。

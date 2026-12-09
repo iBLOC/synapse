@@ -12,14 +12,19 @@ abstractions below it.
 ```
 ┌──────────────────────────────────────────────────────┐
 │  ADK (Agent Development Kit)                         │
-│    ├─ Agent trait                                   │
-│    ├─ ChatModelAgent (LLM + tool calls + ReAct)      │
-│    ├─ GraphReActAgent (graph-based orchestration)    │
-│    └─ MultiAgent                                    │
-│       ├─ RouterSupervisor (LLM-driven)              │
-│       ├─ OrchestratorAgent (decompose + parallel)    │
-│       ├─ HandoffSupervisor (transfer)                │
-│       └─ HybridSupervisor (router + handoff)         │
+│    ├─ Agent trait (synapse::adk::agent)             │
+│    ├─ workflow/ (ADK 2.0 runtime)                    │
+│    │    ├─ Workflow / WorkflowAgent (a graph is an   │
+│    │    │   agent)                                  │
+│    │    ├─ node/ (Function · Router · Tool · Agent · │
+│    │    │   Human · Join · Dynamic)                 │
+│    │    ├─ route/ (Route family: String · Int ·      │
+│    │    │   Bool · Multi · Default)                 │
+│    │    ├─ event/ (official wire shape)              │
+│    │    ├─ platform/ (injectable time / UUID)        │
+│    │    └─ state/ (shared + temp: scope)             │
+│    ├─ react::ChatModelAgent (LLM + tools + ReAct)   │
+│    └─ deep::{DeepAgent, Supervisor}                 │
 ├──────────────────────────────────────────────────────┤
 │  Components                                         │
 │    ├─ Model: OpenAI, Anthropic, custom               │
@@ -75,7 +80,7 @@ abstractions below it.
 1. **Trait-based composition** — Every major abstraction is a trait, allowing users to plug in custom implementations.
 2. **Async by default** — All I/O is `async`, using `async_trait` for object safety.
 3. **Cross-platform** — Same code runs natively and in WASM via conditional `cfg(target_arch)` dependencies.
-4. **Reuse run loops** — The ReAct loop in `ChatModelAgent` is reused by RouterSupervisor (tool calls as routing), avoiding duplicated orchestration logic.
+4. **Reuse run loops** — The ReAct loop in `ChatModelAgent` is reused by `DeepAgent` and `Supervisor`, avoiding duplicated orchestration logic. The ADK 2.0 workflow runtime composes agents as nodes instead of re-implementing a loop.
 5. **No magic** — Each layer's behavior is explicit and traceable.
 
 ## Data Flow Example: A ReAct Agent

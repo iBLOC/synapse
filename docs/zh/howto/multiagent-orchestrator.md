@@ -2,64 +2,57 @@
 title: MultiAgent Orchestrator
 ---
 
-# MultiAgent: Orchestrator · MultiAgent：Orchestrator
+# MultiAgent：分发与合并
 
-分解复杂任务，并行派发多个 sub-agent。
+> **这一页原来写的 `OrchestratorAgent` API 已退役。** 分发现在就是普通的
+> 图结构：一个节点出多条边，再用 `JoinNode` 把结果合回来。
 
 ## 目标
 
-构建一个多 agent 系统：LLM 分解任务，并在单次响应中派发多个 sub-agent（并行执行）。
-
-## 适用场景
-
-  - 研究类任务（并行从多个来源收集信息）
-  - 多视角分析（从不同角度分析）
-  - 包含独立子任务的工作流
+并行跑若干专家 agent，再把结果合并。
 
 ## 代码
 
 ```rust
 use std::sync::Arc;
-use synapse::adk::agent::{Agent, AgentInput};
-use synapse::adk::multiagent::OrchestratorAgent;
-use synapse::components::model::OpenAIModel;
+use synapse::adk::workflow::prelude::*;
+use serde_json::Value;
 
-let model = Arc::new(OpenAIModel::new("gpt-4", "sk-..."));
+let mut wf = Workflow::new("fan-out");
 
-let researcher = Arc::new(researcher_agent);
-let analyst = Arc::new(analyst_agent);
-let writer = Arc::new(writer_agent);
+wf.add_node(
+    "researcher",
+    Arc::new(AgentNode::new("researcher", researcher_agent)),
+);
+wf.add_node(
+    "analyst",
+    Arc::new(AgentNode::new("analyst", analyst_agent)),
+);
+wf.add_node("join", Arc::new(JoinNode::new("join")));
 
-let orchestrator = OrchestratorAgent::builder("orchestrator", model)
-    .description("Decomposes tasks and dispatches specialists in parallel")
-    .add_agent(researcher)
-    .add_agent(analyst)
-    .add_agent(writer)
-    .max_iterations(12)
-    .build();
+// 两个专家都跑。
+wf.link("researcher", "join");
+wf.link("analyst", "join");
+wf.entry("researcher");
+wf.entry("analyst");
 
-let event = orchestrator.run(AgentInput {
-    messages: vec![Message::user(
-        "Research the impact of AI on healthcare, \
-         analyze the economic implications, and write a summary report."
-    )],
-    enable_streaming: false,
-}).await?;
+let outcome = wf.run(Value::Null).await?;
 ```
 
-## 工作原理
+join 节点把上游产物合并成一个对象，键是上游节点 id。
 
-   1. LLM 看到复杂任务
-   2. LLM 把任务分解为 3 个独立子任务
-   3. LLM 在**一次响应**中发出 3 个 tool call（并行）
-   4. 系统并行运行全部 3 个 sub-agent
-   5. LLM 看到全部 3 个结果，综合出最终答案
+## 分支隔离
 
-## 与 Router 的区别
+当并行分支**不许**互相看见状态时，把工作流切成分支隔离：
 
-| 模式 | LLM 行为 |
-|---------|--------------|
-| Router | 顺序式："先调 A，再调 B" |
-| Orchestrator | 并行式："一次性同时调用 A、B、C" |
+```rust
+wf.with_isolation(IsolationMode::Branch);
+```
 
-## See Also
+于是每条 fan-out 分支有自己的状态作用域 ⇒ ⇒ 一条分支里的写对它的兄弟
+不可见。join 节点再把各分支的作用域合回共同父作用域。
+
+## 相关页面
+
+- [MultiAgent 模式](/zh/reference/multiagent-patterns) —— 那一族
+- [ADK 2.0 兼容](/zh/concepts/adk2) —— 兼容口径

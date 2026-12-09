@@ -2,70 +2,70 @@
 title: MultiAgent Router
 ---
 
-# MultiAgent: Router/Supervisor · MultiAgent：Router/Supervisor
+# MultiAgent：路由
 
-用 LLM 把任务路由给专门的 sub-agent。
+> **这一页原来写的 supervisor API 已退役。** `RouterSupervisor` 与它的
+> 同族在全仓零消费方，已被删除。路由现在是图里的一个 `RouterNode`，
+> **由引擎**激活命中的那条分支。
 
 ## 目标
 
-构建一个多 agent 系统：由顶层 LLM 为每个用户查询挑选合适的专家。
-
-## 使用场景
-
-  - 客服（账单、退款、技术支持）
-  - 研究助手（搜索、摘要、引用）
-  - 代码助手（调试、重构、写文档）
+把一个请求路由到若干专家 agent 中的一个。
 
 ## 代码
 
 ```rust
 use std::sync::Arc;
-use synapse::adk::agent::{Agent, AgentInput};
-use synapse::adk::multiagent::RouterSupervisor;
-use synapse::components::model::OpenAIModel;
+use synapse::adk::workflow::prelude::*;
+use serde_json::Value;
 
-let model = Arc::new(OpenAIModel::new("gpt-4", "sk-..."));
+let mut wf = Workflow::new("router");
 
-let researcher: Arc<dyn Agent> = Arc::new(
-    ChatModelAgent::new("researcher", "Researches topics", model.clone())
-        .with_tools(vec![Arc::new(WebSearch)])
-        .build()
+// router 发出路由值。
+wf.add_node(
+    "router",
+    Arc::new(RouterNode::new("router", |_ctx: NodeContext, input: Value| async move {
+        // 实际场景里，分类器就放在这一格。
+        let route = if input.get("kind").and_then(|v| v.as_str()) == Some("bug") {
+            "BUG"
+        } else {
+            "OTHER"
+        };
+        Ok((Value::Null, vec![route.to_string()]))
+    })),
 );
 
-let writer: Arc<dyn Agent> = Arc::new(
-    ChatModelAgent::new("writer", "Writes content", model.clone())
-        .build()
+// 每条分支是一个 agent 节点。
+wf.add_node(
+    "bug",
+    Arc::new(AgentNode::new("bug", bug_agent)),
+);
+wf.add_node(
+    "other",
+    Arc::new(AgentNode::new("other", other_agent)),
 );
 
-let critic: Arc<dyn Agent> = Arc::new(
-    ChatModelAgent::new("critic", "Reviews content", model.clone())
-        .build()
+wf.route(
+    "router",
+    vec![
+        (Route::string("BUG"), "bug"),
+        (Route::string("OTHER"), "other"),
+    ],
 );
 
-let supervisor = RouterSupervisor::builder("supervisor", model)
-    .description("Coordinates research, writing, and review")
-    .add_agent(researcher)
-    .add_agent(writer)
-    .add_agent(critic)
-    .max_iterations(8)
-    .build();
-
-let event = supervisor.run(AgentInput {
-    messages: vec![Message::user("Write a blog post about Rust async")],
-    enable_streaming: false,
-}).await?;
+let outcome = wf.run(Value::Null).await?;
 ```
 
-## 工作原理
+## 为什么比「LLM 路由的 supervisor」更好
 
-   1. 用户提问
-   2. LLM 把可用的 agent 视为 `route_to_<name>` tools
-   3. LLM 挑选其中一个并调用其 tool
-   4. sub-agent 运行并返回结果
-   5. LLM 看到结果后决定：再调用另一个 agent 还是综合答案
+- **恰好一条分支会跑。** 引擎激活 matcher 接受那个路由值的那条分支，
+  其余被跳过。
+- **兜底是显式的。** `wf.default_route("router", "other")` 声明了兜底
+  ⇒ ⇒ 「没有分支命中」是一个**声明过**的结果，而不是意外。
+- **路由值按字符串匹配**（与官方 ADK 2.0 口径一致）—— `Route::int(1)` 与
+  `Route::string("1")` 都命中 `"1"`。
 
-## 嵌套
+## 相关页面
 
-sub-agent 本身也可以是 `RouterSupervisor`（嵌套 routing）。
-
-## See Also
+- [MultiAgent 模式](/zh/reference/multiagent-patterns) —— 那一族
+- [ADK 2.0 兼容](/zh/concepts/adk2) —— 兼容口径

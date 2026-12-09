@@ -51,7 +51,7 @@ pub struct ToolInfo {
 |--------|-------------|
 | Custom `InvokableTool` | User-defined tools (Calculator, Search, etc.) |
 | `McpToolAdapter` | Wraps MCP tools (stdio or HTTP transport) |
-| `AgentTool` | Wraps any `Agent` as a tool (for MultiAgent) |
+| `AgentNode` | Runs any `Agent` as a node in a workflow (ADK 2.0) |
 
 ## Tool Middleware
 
@@ -106,4 +106,4 @@ impl InvokableTool for HttpGetTool {
 }
 ```
 
-This pattern is used internally by `McpToolAdapter`, `AgentTool`, etc.
+This pattern is used internally by `McpToolAdapter`, and a tool can also be a node of its own in the ADK 2.0 workflow runtime (`ToolNode`).

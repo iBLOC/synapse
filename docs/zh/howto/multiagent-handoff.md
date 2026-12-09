@@ -2,73 +2,70 @@
 title: MultiAgent Handoff
 ---
 
-# MultiAgent：会话式 Handoff
+# MultiAgent：移交
 
-由 sub-agent 自行决定何时把会话移交给另一个 agent。
+> **这一页原来写的 `HandoffSupervisor` API 已退役。** 移交现在是一条
+> 显式的边：每个节点的产物就是下一个节点的输入，顺序在图里看得见。
 
 ## 目标
 
-构建一个多角色系统，agent 能够根据上下文动态移交会话。
+把一次对话从一个专家转交给另一个。
 
-## 使用场景
-
-  - 客服（账单 → 退款 → 技术支持）
-  - 多专家会诊
-  - 服务台分级派单（L1 → L2 → L3）
-
-## Sub-Agent 如何发出 Handoff 信号
-
-sub-agent 通过设置 `event.action.transfer_to` 来发出 handoff 信号：
-
-```rust
-async fn run(&self, input: AgentInput) -> AgentResult<AgentEvent> {
-    Ok(AgentEvent {
-        agent_name: self.name.clone(),
-        output: AgentOutput {
-            message: Some(Message::assistant(
-                "This appears to be a refund question, transferring"
-            )),
-            action: Some(AgentAction {
-                exit: false,
-                transfer_to: Some("refund".into()),
-                interrupted: None,
-            }),
-        },
-        error: None,
-    })
-}
-```
-
-## Supervisor 代码
+## 代码
 
 ```rust
 use std::sync::Arc;
-use synapse::adk::agent::{Agent, AgentInput};
-use synapse::adk::multiagent::HandoffSupervisor;
+use synapse::adk::workflow::prelude::*;
+use serde_json::Value;
 
-let billing = Arc::new(billing_agent);  // sets transfer_to = "refund"
-let refund = Arc::new(refund_agent);
-let tech = Arc::new(tech_agent);
+let mut wf = Workflow::new("handoff");
 
-let supervisor = HandoffSupervisor::builder("customer-service")
-    .add_agent("billing", billing)
-    .add_agent("refund", refund)
-    .add_agent("tech", tech)
-    .entry_point("billing")
-    .max_handoffs(5)
-    .build();
+wf.add_node(
+    "billing",
+    Arc::new(AgentNode::new("billing", billing_agent)),
+);
+wf.add_node(
+    "refund",
+    Arc::new(AgentNode::new("refund", refund_agent)),
+);
+
+// 这条链就是移交。
+wf.link("billing", "refund");
+
+let outcome = wf.run(Value::Null).await?;
 ```
 
-## 流程
+## 决定往哪儿移交
 
-   1. 入口 agent 运行（billing）
-   2. Billing 返回 `action.transfer_to = "refund"`
-   3. Supervisor 把 billing 的消息推入 history
-   4. Supervisor 带完整 history 运行 refund
-   5. Refund 不再移交 → 给出最终答案
+若下一步取决于内容，在前面放一个 router 显式路由：
 
-## 最大 handoff 次数
+```rust
+wf.add_node(
+    "triage",
+    Arc::new(RouterNode::new("triage", |_ctx: NodeContext, input: Value| async move {
+        let route = if input.as_str().unwrap_or("").contains("refund") {
+            "REFUND"
+        } else {
+            "BILLING"
+        };
+        Ok((Value::Null, vec![route.to_string()]))
+    })),
+);
+wf.route(
+    "triage",
+    vec![
+        (Route::string("BILLING"), "billing"),
+        (Route::string("REFUND"), "refund"),
+    ],
+);
+```
 
-防止无限的 handoff 循环。默认值为 5。
+## 移交里要人批的时候
 
-## See Also
+当移交需要审批，用 `HumanNode` —— 它把图暂停，用回答恢复，并按
+`interruptId` 配对。
+
+## 相关页面
+
+- [MultiAgent 模式](/zh/reference/multiagent-patterns) —— 那一族
+- [ADK 2.0 兼容](/zh/concepts/adk2) —— 兼容口径

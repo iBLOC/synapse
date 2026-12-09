@@ -9,6 +9,9 @@ Synapse 的未来规划方向。
 ## 当前（0.1.x）
 
   - ✅ 核心 Agent trait
+- ✅ ReAct agent（ChatModelAgent）
+- ✅ ADK 2.0 workflow 运行时（Workflow、WorkflowAgent、node/route/event 一族）
+- ✅ MultiAgent 以图来表达（路由、分发、合并、移交）
   - ✅ Tool 框架（BaseTool、InvokableTool、EnhancedInvokableTool）
   - ✅ RAG（分块、embedding、向量库、检索器）
   - ✅ A2A 协议

@@ -2,69 +2,61 @@
 title: MultiAgent Orchestrator
 ---
 
-# MultiAgent: Orchestrator · MultiAgent：Orchestrator
+# MultiAgent: Fan-out and Join
 
-Decompose complex tasks and dispatch sub-agents in parallel.
+> **The `OrchestratorAgent` API this page used to document is retired.**
+> Fan-out is now ordinary graph structure: several edges from one node,
+> and a `JoinNode` to merge the results back.
 
 ## Goal
 
-Build a multi-agent system where the LLM decomposes a task and
-dispatches multiple sub-agents in a single response (parallel
-execution).
-
-## When to Use
-
-- Research tasks (gather from multiple sources in parallel)
-- Multi-perspective analysis (analyze from different angles)
-- Workflows with independent sub-tasks
+Run several specialised agents in parallel and combine their results.
 
 ## Code
 
 ```rust
 use std::sync::Arc;
-use synapse::adk::agent::{Agent, AgentInput};
-use synapse::adk::multiagent::OrchestratorAgent;
-use synapse::components::model::OpenAIModel;
+use synapse::adk::workflow::prelude::*;
+use serde_json::Value;
 
-let model = Arc::new(OpenAIModel::new("gpt-4", "sk-..."));
+let mut wf = Workflow::new("fan-out");
 
-let researcher = Arc::new(researcher_agent);
-let analyst = Arc::new(analyst_agent);
-let writer = Arc::new(writer_agent);
+wf.add_node(
+    "researcher",
+    Arc::new(AgentNode::new("researcher", researcher_agent)),
+);
+wf.add_node(
+    "analyst",
+    Arc::new(AgentNode::new("analyst", analyst_agent)),
+);
+wf.add_node("join", Arc::new(JoinNode::new("join")));
 
-let orchestrator = OrchestratorAgent::builder("orchestrator", model)
-    .description("Decomposes tasks and dispatches specialists in parallel")
-    .add_agent(researcher)
-    .add_agent(analyst)
-    .add_agent(writer)
-    .max_iterations(12)
-    .build();
+// Both specialists run.
+wf.link("researcher", "join");
+wf.link("analyst", "join");
+wf.entry("researcher");
+wf.entry("analyst");
 
-let event = orchestrator.run(AgentInput {
-    messages: vec![Message::user(
-        "Research the impact of AI on healthcare, \
-         analyze the economic implications, and write a summary report."
-    )],
-    enable_streaming: false,
-}).await?;
+let outcome = wf.run(Value::Null).await?;
 ```
 
-## How It Works
+The join node merges the upstream outputs into one object, keyed by the
+upstream node id.
 
-1. LLM sees complex task
-2. LLM decomposes into 3 independent sub-tasks
-3. LLM emits 3 tool calls in **one response** (parallel)
-4. System runs all 3 sub-agents in parallel
-5. LLM sees all 3 results, synthesizes final answer
+## Branch isolation
 
-## Difference from Router
+When parallel branches must not see each other's state, switch the
+workflow to branch isolation:
 
-| Pattern | LLM Behavior |
-|---------|--------------|
-| Router | Sequential, "call A, then call B" |
-| Orchestrator | Parallel, "call A, B, C all at once" |
+```rust
+wf.with_isolation(IsolationMode::Branch);
+```
 
-## See Also
+Each fan-out branch then gets its own state scope, so a write inside one
+branch is invisible to its siblings. The join node merges the branch
+scopes back into their common parent.
 
-- [Router how-to](/howto/multiagent-router) — Sequential routing
-- [MultiAgent concepts](/concepts/multiagent)
+## Next Steps
+
+- [MultiAgent patterns](/reference/multiagent-patterns) — the whole family
+- [ADK 2.0 Compatibility](/concepts/adk2) — the compatibility statement

@@ -4,54 +4,48 @@ title: Deploy as WASM Module
 
 # Deploy as WASM Module
 
-Compile a Synapse agent to WebAssembly and run it in a sandboxed
-environment.
+Run a Synapse agent inside a WebAssembly sandbox.
 
 ## Goal
 
-Build a Synapse agent, compile to `wasm32-wasip2`, and load it in
-a `wasmtime` host.
+Package an agent as a WASM module and load it in a `wasmtime` host.
 
 ## Step 1: Set Up Toolchain
 
 ```bash
 rustup target add wasm32-wasip2
-curl https://wasmtime.dev/install.sh | bash
 ```
 
-## Step 2: Configure Cargo.toml
+## Step 2: The agent module
 
-```toml
-[features]
-default = []
-wasm = []
-```
-
-## Step 3: Build the Agent
+The WASM ABI is described in detail in [WASM concepts](/concepts/wasm).
+The short version: the module exports a `handle` entry point that takes
+a JSON request and returns a JSON response.
 
 ```rust
-// lib.rs - a WASM-exported agent
+// lib.rs — a WASM-exported agent
 use synapse::adk::agent::{Agent, AgentInput};
-use synapse::adk::agent::react::GraphReActAgent;
+use synapse::adk::react::ChatModelAgent;
 use synapse::components::model::OpenAIModel;
+use synapse::llm::create_default_http_client;
+use std::sync::Arc;
 
 pub fn build_agent() -> impl Agent {
-    let model = OpenAIModel::new("gpt-4", std::env::var("OPENAI_KEY").unwrap());
-    GraphReActAgent::builder()
-        .name("wasm-agent")
-        .with_model(std::sync::Arc::new(model))
-        .build()
-        .unwrap()
+    let http = create_default_http_client();
+    let model = Arc::new(OpenAIModel::new(http, "sk-..."));
+    ChatModelAgent::new("wasm-agent", "Runs inside a WASM sandbox", model)
 }
 
 #[no_mangle]
-pub extern "C" fn run() {
-    let agent = build_agent();
-    // ... main loop
+pub extern "C" fn handle(ptr: u32, len: u32) -> u32 {
+    // Read the request from linear memory, run the agent, write the
+    // response back. The host reads N bytes at offset `ptr`.
+    // ...
+    0
 }
 ```
 
-## Step 4: Compile
+## Step 3: Compile
 
 ```bash
 cargo build --target wasm32-wasip2 --release
@@ -59,34 +53,28 @@ cargo build --target wasm32-wasip2 --release
 
 Output: `target/wasm32-wasip2/release/my_agent.wasm`
 
-## Step 5: Run in Wasmtime (Host)
+## Step 4: Run in the host
+
+The host side is `synapse::wasm`: `WasmRuntime` loads the module,
+`RuntimeConfig` sets the limits, and the HTTP bridge (`WasiHttpClient`)
+is the only way out.
 
 ```rust
-// host.rs - loads the WASM agent
-use wasmtime::*;
+use synapse::wasm::{RuntimeConfig, WasmRuntime};
 
-fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let engine = Engine::default();
-    let module = Module::from_file(&engine, "my_agent.wasm")?;
-
-    let mut store = Store::new(&engine, ());
-    let instance = Instance::new(&mut store, &module, &[])?;
-
-    let run = instance.get_typed_func::<(), (), _>(&mut store, "run")?;
-    run.call(&mut store, ())?;
-
-    Ok(())
-}
+let runtime = WasmRuntime::new(RuntimeConfig::default())?;
+let result = runtime.execute_package(&package).await?;
 ```
 
 ## Why WASM Sandbox?
 
 When the agent runs in WASM:
 
-- ✅ No direct network access — All HTTP via host's wasi::http
-- ✅ Memory isolation — Agent can't read host memory
-- ✅ Resource limits — Host controls CPU, memory, time
-- ✅ Auditable — Host can log every HTTP call
+- ✅ **No direct network access** — outbound HTTP goes through the
+  host's WASI HTTP bridge
+- ✅ **Memory isolation** — the agent cannot read host memory
+- ✅ **Resource limits** — the host controls CPU, memory and time
+- ✅ **Auditable** — the host can log every HTTP call
 
 ## See Also
 

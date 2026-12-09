@@ -2,75 +2,72 @@
 title: MultiAgent Router
 ---
 
-# MultiAgent: Router/Supervisor · MultiAgent：Router/Supervisor
+# MultiAgent: Routing
 
-Route tasks to specialized sub-agents using an LLM.
+> **The supervisor API this page used to document is retired.**
+> `RouterSupervisor` and its siblings had zero consumers across the
+> workspace and were removed. Routing is now a `RouterNode` in a graph,
+> where the **engine** activates the matching branch.
 
 ## Goal
 
-Build a multi-agent system where a top-level LLM picks the right
-specialist for each user query.
-
-## Use Case
-
-- Customer service (billing, refund, tech support)
-- Research assistant (search, summarization, citation)
-- Code helper (debug, refactor, document)
+Route a request to one of several specialised agents.
 
 ## Code
 
 ```rust
 use std::sync::Arc;
-use synapse::adk::agent::{Agent, AgentInput};
-use synapse::adk::multiagent::RouterSupervisor;
-use synapse::components::model::OpenAIModel;
+use synapse::adk::workflow::prelude::*;
+use serde_json::Value;
 
-let model = Arc::new(OpenAIModel::new("gpt-4", "sk-..."));
+let mut wf = Workflow::new("router");
 
-let researcher: Arc<dyn Agent> = Arc::new(
-    ChatModelAgent::new("researcher", "Researches topics", model.clone())
-        .with_tools(vec![Arc::new(WebSearch)])
-        .build()
+// The router emits a route value.
+wf.add_node(
+    "router",
+    Arc::new(RouterNode::new("router", |_ctx: NodeContext, input: Value| async move {
+        // In practice this is where a classifier decides.
+        let route = if input.get("kind").and_then(|v| v.as_str()) == Some("bug") {
+            "BUG"
+        } else {
+            "OTHER"
+        };
+        Ok((Value::Null, vec![route.to_string()]))
+    })),
 );
 
-let writer: Arc<dyn Agent> = Arc::new(
-    ChatModelAgent::new("writer", "Writes content", model.clone())
-        .build()
+// Each branch is an agent node.
+wf.add_node(
+    "bug",
+    Arc::new(AgentNode::new("bug", bug_agent)),
+);
+wf.add_node(
+    "other",
+    Arc::new(AgentNode::new("other", other_agent)),
 );
 
-let critic: Arc<dyn Agent> = Arc::new(
-    ChatModelAgent::new("critic", "Reviews content", model.clone())
-        .build()
+wf.route(
+    "router",
+    vec![
+        (Route::string("BUG"), "bug"),
+        (Route::string("OTHER"), "other"),
+    ],
 );
 
-let supervisor = RouterSupervisor::builder("supervisor", model)
-    .description("Coordinates research, writing, and review")
-    .add_agent(researcher)
-    .add_agent(writer)
-    .add_agent(critic)
-    .max_iterations(8)
-    .build();
-
-let event = supervisor.run(AgentInput {
-    messages: vec![Message::user("Write a blog post about Rust async")],
-    enable_streaming: false,
-}).await?;
+let outcome = wf.run(Value::Null).await?;
 ```
 
-## How It Works
+## Why this is better than an LLM-routed supervisor
 
-1. User asks question
-2. LLM sees available agents as `route_to_<name>` tools
-3. LLM picks one, calls its tool
-4. Sub-agent runs, returns result
-5. LLM sees result, decides: call another agent or synthesize
+- **Exactly one branch runs.** The engine activates the branch whose
+  matcher accepts the emitted value; the others are skipped.
+- **A catch-all is explicit.** `wf.default_route("router", "other")`
+  declares the fallback, so "no route matched" is a declared outcome
+  rather than an accident.
+- **Route values match as strings**, like the official ADK 2.0 rule —
+  `Route::int(1)` and `Route::string("1")` both match the value `"1"`.
 
-## Nesting
+## Next Steps
 
-Sub-agents can themselves be `RouterSupervisor` (nested routing).
-
-## See Also
-
-- [MultiAgent concepts](/concepts/multiagent)
-- [Orchestrator how-to](/howto/multiagent-orchestrator) — Parallel dispatch
-- [Handoff how-to](/howto/multiagent-handoff) — Conversational transfer
+- [MultiAgent patterns](/reference/multiagent-patterns) — the whole family
+- [ADK 2.0 Compatibility](/concepts/adk2) — the compatibility statement

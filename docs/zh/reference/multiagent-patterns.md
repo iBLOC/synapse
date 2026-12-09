@@ -4,51 +4,71 @@ title: MultiAgent Patterns
 
 # MultiAgent 模式
 
-Synapse 支持 4 种 MultiAgent 协调模式。它们都实现标准的 `Agent` trait，因此可以互相替换。
+> **这一页原来列的那四种 supervisor 模式已退役。** `RouterSupervisor`、
+> `OrchestratorAgent`、`HandoffSupervisor`、`HybridSupervisor` 随 ADK 1.x
+> 多 agent 那一族一起删掉了 —— 理由是它们在全仓零消费方。留下来的是
+> ADK 2.0 的做法：协调表达成**一张图**。
 
-## 模式对比
+## 现在的模式：一张节点图
 
-| 模式 | 协调者 | 信号 | 适用场景 |
-|---------|-------------|--------|----------|
-| `RouterSupervisor` | LLM | 工具调用 | 单任务分类 |
-| `OrchestratorAgent` | LLM | 并行工具调用 | 研究、多视角 |
-| `HandoffSupervisor` | 基于规则 | `event.action.transfer_to` | 多角色对话 |
-| `HybridSupervisor` | LLM + handoff / LLM + handoff | 两者 | 带升级的复杂流程 |
+| 协调需求 | 现在怎么表达 |
+|---|---|
+| 在若干专家里选一个 | `RouterNode` 发出路由值 ⇒ ⇒ **只**激活一条分支 |
+| 分发给多个专家 | 一个节点出多条边 ⇒ ⇒ 每条分支各自跑 |
+| 把结果合回来 | `JoinNode` 合并上游产物 |
+| 顺序移交 | 显式的 `link` 边 —— 每个节点的产物就是下一个节点的输入 |
+| 人在环里 | `HumanNode` 把图暂停，用回答恢复 |
+| 某一步可能失败并要重试 | 那个节点上的 `RetryConfig` |
+| 某一步不许挂死 | 那个节点上的 `NodeConfig::timeout` |
 
 ## API 快速参考
 
 ```rust
-// Router
-RouterSupervisor::builder("name", model)
-    .add_agent(agent_a)
-    .add_agent(agent_b)
-    .build();
+use synapse::adk::workflow::prelude::*;
+use serde_json::Value;
+use std::sync::Arc;
 
-// Orchestrator
-OrchestratorAgent::builder("name", model)
-    .add_agent(agent_a)
-    .add_agent(agent_b)
-    .add_agent(agent_c)
-    .build();
+let mut wf = Workflow::new("multi-agent");
 
-// Handoff
-HandoffSupervisor::builder("name")
-    .add_agent("a", agent_a)
-    .add_agent("b", agent_b)
-    .entry_point("a")
-    .max_handoffs(5)
-    .build();
+// 一个 router 选分支。
+wf.add_node(
+    "router",
+    Arc::new(RouterNode::new("router", |_ctx, _input| async move {
+        Ok((Value::Null, vec!["WRITE".to_string()]))
+    })),
+);
 
-// Hybrid
-HybridSupervisor::builder("name", model)
-    .add_agent("a", agent_a)
-    .add_agent("b", agent_b)
-    .max_handoffs(5)
-    .build();
+// 一个已有的 agent 就是节点。
+wf.add_node(
+    "researcher",
+    Arc::new(AgentNode::new("researcher", researcher_agent)),
+);
+
+// 一个子流程也是节点。
+wf.add_node(
+    "writer",
+    Arc::new(AgentNode::new("writer", Arc::new(WorkflowAgent::new(writer_wf)))),
+);
+
+wf.route(
+    "router",
+    vec![
+        (Route::string("RESEARCH"), "researcher"),
+        (Route::string("WRITE"), "writer"),
+    ],
+);
+
+let outcome = wf.run(Value::Null).await?;
 ```
 
-## 嵌套
+## 这比已退役的那些模式多出什么
 
-所有模式都可以嵌套。例如 `RouterSupervisor` 的 sub-agent 之一可以是 `HandoffSupervisor`，等等。
+- **分支由引擎决定。** 一个路由值**只**激活一条分支 —— 已退役的那些
+  supervisor 靠 LLM 的一次工具调用来决定，而那次调用**可能一条分支都不选**。
+- **逐步策略。** 重试与超时属于**那个节点**，不属于整个循环。
+- **嵌套就是普通组合。** 一个子流程只是又一个节点。
 
 ## 相关阅读
+
+- [MultiAgent 概念](/zh/concepts/multiagent)
+- [ADK 2.0 兼容](/zh/concepts/adk2)

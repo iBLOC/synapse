@@ -4,115 +4,98 @@ title: MultiAgent
 
 # MultiAgent
 
-Multi-agent systems coordinate multiple specialized agents to solve
-complex tasks. Synapse supports 4 distinct coordination patterns.
+> **This page used to document a family that no longer exists.** The
+> ADK 1.x multi-agent supervisors (`RouterSupervisor`, `HandoffSupervisor`,
+> `HybridSupervisor`, `OrchestratorAgent`, `AgentTool`) and `GraphReActAgent`
+> were **retired** — they had zero consumers across the workspace, and
+> keeping them meant two ways to answer the same question. They are gone
+> from the code; this page now describes what is actually there.
 
-## Pattern Overview
+## What is there now
 
-| Pattern | Coordinator | Signal | Use Case |
-|---------|-------------|--------|----------|
-| **Router/Supervisor** | Top-level LLM | Tool call | Single-task classification, customer service |
-| **Host/Orchestrator** | Top-level LLM | Parallel tool calls | Research, multi-perspective analysis |
-| **Conversational Handoff** | None (sub-agents decide) | `event.action.transfer_to` | Multi-role conversations |
-| **Hybrid** | LLM + handoff / LLM + handoff | Both | Complex routing with dynamic transfers |
+| Type | What it is | Where |
+|---|---|---|
+| `WorkflowAgent` | **A graph is an agent.** Wraps a `Workflow` and implements the `Agent` trait, so a workflow can be a node inside another workflow, or be hosted on the A2A wire. | `synapse::adk::workflow::WorkflowAgent` |
+| `ChatModelAgent<M, T>` | A single LLM with tools, running a ReAct loop. | `synapse::adk::react::ChatModelAgent` |
+| `DeepAgent<M>` | A deep-research-style agent with sub-agents. | `synapse::adk::deep::DeepAgent` |
+| `Supervisor<M>` | A supervisor over named sub-agents. | `synapse::adk::deep::Supervisor` |
+| `AgentOrchestrator` | Registry of agent *specs* (not agents) with lifecycle state and channel binding. | `synapse::agent::AgentOrchestrator` |
 
-## Router/Supervisor
+## The ADK 2.0 way: coordination is a graph
 
-A top-level LLM agent routes tasks to specialized sub-agents. The
-supervisor's LLM calls `route_to_<agent_name>` tools to dispatch.
-
-```rust
-let supervisor = RouterSupervisor::builder("supervisor", model)
-    .add_agent(researcher_agent)
-    .add_agent(writer_agent)
-    .max_iterations(8)
-    .build();
-```
-
-**Flow:**
-1. User asks question
-2. LLM picks sub-agent via tool call
-3. Sub-agent runs, returns result
-4. LLM sees result, decides: call another agent or synthesize
-
-## Host/Orchestrator
-
-Decomposes complex tasks and dispatches sub-agents **in parallel**.
+In ADK 2.0, multi-agent coordination is expressed as **one graph** whose
+nodes are agents. That is how it works in Synapse today:
 
 ```rust
-let orchestrator = OrchestratorAgent::builder("orchestrator", model)
-    .add_agent(researcher_agent)
-    .add_agent(analyst_agent)
-    .add_agent(writer_agent)
-    .max_iterations(12)
-    .build();
+use synapse::adk::workflow::prelude::*;
+use serde_json::Value;
+use std::sync::Arc;
+
+let mut wf = Workflow::new("research-and-write");
+
+// An existing agent can be a node.
+wf.add_node(
+    "researcher",
+    Arc::new(AgentNode::new("researcher", researcher_agent)),
+);
+
+// …and so can a whole sub-workflow.
+wf.add_node(
+    "sub_pipeline",
+    Arc::new(AgentNode::new("sub_pipeline", Arc::new(WorkflowAgent::new(sub_wf)))),
+);
+
+// Routing between them is explicit.
+wf.add_node(
+    "router",
+    Arc::new(RouterNode::new("router", |_ctx, _input| async move {
+        Ok((Value::Null, vec!["WRITE".to_string()]))
+    })),
+);
+wf.route("router", vec![(Route::string("RESEARCH"), "researcher")]);
+wf.link("researcher", "router");
+wf.link("sub_pipeline", "router");
 ```
 
-**Flow:**
-1. User asks complex question
-2. LLM decomposes + emits 3 parallel tool calls
-3. System runs all 3 sub-agents in parallel
-4. LLM sees all 3 results, synthesizes final answer
+This replaces the retired supervisor family with three things it did not
+have:
 
-## Conversational Handoff
+- **The branch is decided by the engine**, not by an LLM tool call — a
+  route value activates exactly one branch.
+- **Each step has its own retry and timeout policy** (`RetryConfig`,
+  `NodeConfig::timeout`), rather than one policy for the whole loop.
+- **A human can be one of the nodes** (`HumanNode`), so an approval step
+  is a first-class part of the graph.
 
-Sub-agents decide when to hand off. No top-level LLM.
+See [ADK 2.0 Compatibility](/concepts/adk2) for the full compatibility
+statement.
+
+## Agent composition
+
+`Agent` is a trait, so agents compose directly — and a `WorkflowAgent`
+participates like any other:
 
 ```rust
-let supervisor = HandoffSupervisor::builder("supervisor")
-    .add_agent("billing", billing_agent)
-    .add_agent("refund", refund_agent)
-    .add_agent("tech", tech_agent)
-    .entry_point("billing")
-    .max_handoffs(5)
-    .build();
+let outer: Arc<dyn Agent> = Arc::new(WorkflowAgent::new(outer_wf));
+let inner: Arc<dyn Agent> = Arc::new(WorkflowAgent::new(inner_wf));
 ```
 
-**Flow:**
-1. Entry agent runs (billing)
-2. Billing returns `event.action.transfer_to = "refund"`
-3. Supervisor runs refund
-4. Refund returns no transfer → final answer
+## The registry
 
-**How an agent signals transfer**
+`AgentOrchestrator` is a **spec registry**, not a runtime: it holds
+`AgentSpec` entries, tracks their status (`Idle` / `Running` / `Waiting` /
+`Completed` / `Failed` / `Isolated`), and binds them to channels.
 
 ```rust
-async fn run(&self, input: AgentInput) -> AgentResult<AgentEvent> {
-    Ok(AgentEvent {
-        agent_name: self.name.clone(),
-        output: AgentOutput {
-            message: Some(Message::assistant("Transferring to refund")),
-            action: Some(AgentAction {
-                exit: false,
-                transfer_to: Some("refund".into()),
-                interrupted: None,
-            }),
-        },
-        error: None,
-    })
-}
+use synapse::agent::{AgentOrchestrator, AgentSpec};
+
+let orchestrator = AgentOrchestrator::new();
+let handle = orchestrator.register(AgentSpec::builder().id("researcher").build())?;
+orchestrator.bind_channel("chat-1", &handle.id);
 ```
-
-## Hybrid (Router + Handoff)
-
-LLM picks initial agent, sub-agents can transfer, then LLM synthesizes.
-
-```rust
-let hybrid = HybridSupervisor::builder("hybrid", model)
-    .add_agent("billing", billing_agent)
-    .add_agent("refund", refund_agent)
-    .max_handoffs(5)
-    .build();
-```
-
-## Nesting
-
-MultiAgent supervisors can be nested. A `RouterSupervisor` can have a
-`HandoffSupervisor` as one of its sub-agents, etc.
 
 ## See Also
 
-- [Router how-to](/howto/multiagent-router)
-- [Orchestrator how-to](/howto/multiagent-orchestrator)
-- [Handoff how-to](/howto/multiagent-handoff)
-- [Hybrid how-to](/howto/multiagent-hybrid)
+- [ADK 2.0 Compatibility](/concepts/adk2) — the compatibility statement
+- [Agent concept](/concepts/agent) — the `Agent` trait
+- [Architecture](/concepts/architecture) — module tree

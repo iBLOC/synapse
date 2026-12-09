@@ -4,7 +4,7 @@ title: Agent
 
 # Agent（智能体）
 
-`Agent` trait 是 Synapse 的核心抽象。每一个自治单元 —— ReAct agent、Router、Orchestrator、Handoff、自定义逻辑 —— 都实现这个 trait。
+`Agent` trait 是 Synapse 的核心抽象。每一个自治单元 —— 带工具的 LLM agent、一张工作流、自定义逻辑 —— 都实现这个 trait。
 
 ## 定义
 
@@ -45,7 +45,8 @@ pub struct AgentOutput {
 
 pub struct AgentAction {
     pub exit: bool,
-    pub transfer_to: Option<String>,  // for HandoffSupervisor
+    /// 按名字移交到另一个 agent。
+    pub transfer_to: Option<String>,
     pub interrupted: Option<InterruptInfo>,
 }
 ```
@@ -54,12 +55,16 @@ pub struct AgentAction {
 
 | Agent | 用例 | 运行循环 |
 |-------|----------|----------|
+| `WorkflowAgent` | 整张图当一个 agent（ADK 2.0） | workflow 引擎 |
 | `ChatModelAgent<M, T>` | 单个 LLM + 工具 | ReAct 循环 |
-| `GraphReActAgent` | 基于图的编排 | 图遍历 |
-| `RouterSupervisor` | 多 agent 路由 | ReAct 循环 + sub-agent 工具 |
-| `OrchestratorAgent` | 任务分解 | ReAct 循环 + 并行 tool call |
-| `HandoffSupervisor` | 多角色对话 | 顺序调用 sub-agent |
-| `HybridSupervisor` | 路由 + 移交 | ReAct + 强制移交 |
+| `DeepAgent<M>` | 带子 agent 的深度研究 | ReAct 循环 + 子 agent |
+| `Supervisor<M>` | 一组具名子 agent 之上的监督 | ReAct 循环 + 子 agent |
+
+> ADK 1.x 的多 agent supervisor 那一族（`RouterSupervisor`、
+> `OrchestratorAgent`、`HandoffSupervisor`、`HybridSupervisor`）与
+> `GraphReActAgent` **已退役** —— 全仓零消费方。协调改用图来表达 ⇒ ⇒
+> 见 [MultiAgent](/zh/concepts/multiagent) 与
+> [ADK 2.0 兼容](/zh/concepts/adk2)。
 
 ## 实现自定义 Agent
 
@@ -110,4 +115,5 @@ let inner: Arc<dyn Agent> = Arc::new(my_inner_agent);
 outer.run(input).await?;
 ```
 
-MultiAgent 模式正是利用这一点实现层级化组合。
+工作流也以同样的方式参与：`WorkflowAgent` 实现 `Agent` ⇒ ⇒ 一张图能
+当另一张图的节点。见 [MultiAgent](/zh/concepts/multiagent)。

@@ -11,14 +11,19 @@ Synapse 按分层模块组织，每一层都构建在其下层的抽象之上。
 ```
 ┌──────────────────────────────────────────────────────┐
 │  ADK (Agent Development Kit)                         │
-│    ├─ Agent trait                                   │
-│    ├─ ChatModelAgent (LLM + tool calls + ReAct)      │
-│    ├─ GraphReActAgent (graph-based orchestration)    │
-│    └─ MultiAgent                                    │
-│       ├─ RouterSupervisor (LLM-driven)              │
-│       ├─ OrchestratorAgent (decompose + parallel)    │
-│       ├─ HandoffSupervisor (transfer)                │
-│       └─ HybridSupervisor (router + handoff)         │
+│    ├─ Agent trait (synapse::adk::agent)             │
+│    ├─ workflow/ (ADK 2.0 运行时)                     │
+│    │    ├─ Workflow / WorkflowAgent（一张图就是一个  │
+│    │    │   agent）                                 │
+│    │    ├─ node/（Function · Router · Tool · Agent · │
+│    │    │   Human · Join · Dynamic）                 │
+│    │    ├─ route/（Route 一族：String · Int ·        │
+│    │    │   Bool · Multi · Default）                 │
+│    │    ├─ event/（官方事件形状）                     │
+│    │    ├─ platform/（时间／UUID 可注入）              │
+│    │    └─ state/（共享作用域 ＋ temp: 作用域）        │
+│    ├─ react::ChatModelAgent（LLM ＋ 工具 ＋ ReAct）  │
+│    └─ deep::{DeepAgent, Supervisor}                 │
 ├──────────────────────────────────────────────────────┤
 │  Components                                         │
 │    ├─ Model: OpenAI, Anthropic, custom               │
@@ -74,7 +79,7 @@ Synapse 按分层模块组织，每一层都构建在其下层的抽象之上。
 1. **基于 trait 的组合** —— 每个主要抽象都是 trait，用户可以插入自定义实现。
 2. **默认异步** —— 所有 I/O 都是 `async`，用 `async_trait` 保证对象安全。
 3. **跨平台** —— 同一份代码通过条件依赖 `cfg(target_arch)` 既可原生运行，也可在 WASM 中运行。
-4. **复用 run loop** —— `ChatModelAgent` 的 ReAct 循环被 RouterSupervisor 复用（tool call 即路由），避免编排逻辑重复实现。
+4. **复用 run loop** —— `ChatModelAgent` 的 ReAct 循环被 `DeepAgent` 与 `Supervisor` 复用，避免编排逻辑重复实现。ADK 2.0 的 workflow 运行时则把 agent **组合成节点**，而不是再实现一套循环。
 5. **无魔法** —— 每一层的行为都显式且可追溯。
 
 ## 数据流示例：ReAct Agent

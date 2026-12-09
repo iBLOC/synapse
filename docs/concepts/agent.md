@@ -5,8 +5,8 @@ title: Agent
 # Agent
 
 The `Agent` trait is the central abstraction in Synapse. Every autonomous
-unit — ReAct agent, Router, Orchestrator, Handoff, custom logic — implements
-this trait.
+unit — an LLM agent with tools, a workflow, custom logic — implements this
+trait.
 
 ## Definition
 
@@ -47,7 +47,8 @@ pub struct AgentOutput {
 
 pub struct AgentAction {
     pub exit: bool,
-    pub transfer_to: Option<String>,  // for HandoffSupervisor
+    /// Transfer to another agent by name (a hand-off).
+    pub transfer_to: Option<String>,
     pub interrupted: Option<InterruptInfo>,
 }
 ```
@@ -56,12 +57,17 @@ pub struct AgentAction {
 
 | Agent | Use Case | Run Loop |
 |-------|----------|----------|
+| `WorkflowAgent` | An entire graph as one agent (ADK 2.0) | The workflow engine |
 | `ChatModelAgent<M, T>` | Single LLM + tools | ReAct loop |
-| `GraphReActAgent` | Graph-based orchestration | Graph traversal |
-| `RouterSupervisor` | Multi-agent routing | ReAct loop with sub-agent tools |
-| `OrchestratorAgent` | Task decomposition | ReAct loop with parallel tool calls |
-| `HandoffSupervisor` | Multi-role conversations | Sequential sub-agent calls |
-| `HybridSupervisor` | Router + handoff | ReAct + forced handoff |
+| `DeepAgent<M>` | Deep research with sub-agents | ReAct loop + sub-agents |
+| `Supervisor<M>` | Supervision over named sub-agents | ReAct loop + sub-agents |
+
+> The ADK 1.x multi-agent supervisors (`RouterSupervisor`,
+> `OrchestratorAgent`, `HandoffSupervisor`, `HybridSupervisor`) and
+> `GraphReActAgent` were **retired** — zero consumers across the workspace.
+> Coordination is expressed as a graph instead; see
+> [MultiAgent](/concepts/multiagent) and
+> [ADK 2.0 Compatibility](/concepts/adk2).
 
 ## Implementing a Custom Agent
 
@@ -112,4 +118,6 @@ let inner: Arc<dyn Agent> = Arc::new(my_inner_agent);
 outer.run(input).await?;
 ```
 
-MultiAgent patterns leverage this for hierarchical composition.
+A workflow participates the same way: `WorkflowAgent` implements
+`Agent`, so a graph can be a node inside another graph. See
+[MultiAgent](/concepts/multiagent).

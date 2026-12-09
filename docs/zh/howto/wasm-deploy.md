@@ -4,52 +4,46 @@ title: Deploy as WASM Module
 
 # 部署为 WASM 模块
 
-把 Synapse agent 编译为 WebAssembly，运行在沙箱环境中。
+把 Synapse 的 agent 放进 WebAssembly 沙箱里跑。
 
 ## 目标
 
-构建一个 Synapse agent，编译到 `wasm32-wasip2`，再加载进 `wasmtime` host 运行。
+把一个 agent 打成 WASM 模块，在 `wasmtime` 宿主里加载。
 
-## 第 1 步：配置工具链
+## 第 1 步：装工具链
 
 ```bash
 rustup target add wasm32-wasip2
-curl https://wasmtime.dev/install.sh | bash
 ```
 
-## 第 2 步：配置 Cargo.toml
+## 第 2 步：agent 模块
 
-```toml
-[features]
-default = []
-wasm = []
-```
-
-## 第 3 步：构建 Agent
+WASM ABI 的细节见 [WASM 概念](/zh/concepts/wasm)。简单说：模块导出一个
+`handle` 入口，进去一个 JSON 请求，出来一个 JSON 响应。
 
 ```rust
-// lib.rs - a WASM-exported agent
+// lib.rs —— 一个导出到 WASM 的 agent
 use synapse::adk::agent::{Agent, AgentInput};
-use synapse::adk::agent::react::GraphReActAgent;
+use synapse::adk::react::ChatModelAgent;
 use synapse::components::model::OpenAIModel;
+use synapse::llm::create_default_http_client;
+use std::sync::Arc;
 
 pub fn build_agent() -> impl Agent {
-    let model = OpenAIModel::new("gpt-4", std::env::var("OPENAI_KEY").unwrap());
-    GraphReActAgent::builder()
-        .name("wasm-agent")
-        .with_model(std::sync::Arc::new(model))
-        .build()
-        .unwrap()
+    let http = create_default_http_client();
+    let model = Arc::new(OpenAIModel::new(http, "sk-..."));
+    ChatModelAgent::new("wasm-agent", "Runs inside a WASM sandbox", model)
 }
 
 #[no_mangle]
-pub extern "C" fn run() {
-    let agent = build_agent();
-    // ... main loop
+pub extern "C" fn handle(ptr: u32, len: u32) -> u32 {
+    // 从线性内存读请求、跑 agent、写回响应。宿主在偏移 `ptr` 处读 N 字节。
+    // ...
+    0
 }
 ```
 
-## 第 4 步：编译
+## 第 3 步：编译
 
 ```bash
 cargo build --target wasm32-wasip2 --release
@@ -57,36 +51,28 @@ cargo build --target wasm32-wasip2 --release
 
 产物：`target/wasm32-wasip2/release/my_agent.wasm`
 
-## 第 5 步：在 Wasmtime 中运行（Host 侧）
+## 第 4 步：在宿主里跑
+
+宿主那侧是 `synapse::wasm`：`WasmRuntime` 加载模块，`RuntimeConfig` 设限，
+出网的唯一通道是 HTTP 桥（`WasiHttpClient`）。
 
 ```rust
-// host.rs - loads the WASM agent
-use wasmtime::*;
+use synapse::wasm::{RuntimeConfig, WasmRuntime};
 
-fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let engine = Engine::default();
-    let module = Module::from_file(&engine, "my_agent.wasm")?;
-
-    let mut store = Store::new(&engine, ());
-    let instance = Instance::new(&mut store, &module, &[])?;
-
-    let run = instance.get_typed_func::<(), (), _>(&mut store, "run")?;
-    run.call(&mut store, ())?;
-
-    Ok(())
-}
+let runtime = WasmRuntime::new(RuntimeConfig::default())?;
+let result = runtime.execute_package(&package).await?;
 ```
 
-## 为什么用 WASM 沙箱？
+## 为什么要 WASM 沙箱
 
-当 agent 跑在 WASM 里时：
+agent 跑在 WASM 里时：
 
-  - ✅ 无直接网络访问 —— 所有 HTTP 都经由 host 的 wasi::http
-  - ✅ 内存隔离 —— agent 读不到 host 的内存
-  - ✅ 资源限制 —— CPU、内存、时间都由 host 控制
-  - ✅ 可审计 —— host 能记录每一次 HTTP 调用
+- ✅ **没有直接出网** —— 对外 HTTP 走宿主的 WASI HTTP 桥
+- ✅ **内存隔离** —— agent 读不到宿主内存
+- ✅ **资源限额** —— CPU、内存、时间由宿主控制
+- ✅ **可审计** —— 宿主可以记录每一次 HTTP 调用
 
-## 另见
+## 相关阅读
 
-  - WASM 概念
-  - 跨进程 A2A
+- [WASM 概念](/zh/concepts/wasm)
+- [跨进程 A2A](/zh/howto/a2a-cross-process)

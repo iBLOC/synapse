@@ -16,25 +16,59 @@ synapse = "0.1"
 tokio = { version = "1", features = ["full"] }
 ```
 
-## Your First Agent
+## Your first workflow
+
+The ADK 2.0 workflow runtime is the core execution model in Synapse: a
+graph whose nodes are functions, tools, agents, or a person.
+
+```rust
+use std::sync::Arc;
+use synapse::adk::workflow::prelude::*;
+use serde_json::Value;
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let mut wf = Workflow::new("greeting");
+    wf.add_node(
+        "greet",
+        Arc::new(FunctionNode::new("greet", |_ctx: NodeContext, _input: Value| async move {
+            Ok(Value::String("Hello from Synapse!".into()))
+        })),
+    );
+
+    let outcome = wf.run(Value::Null).await?;
+    match outcome {
+        RunOutcome::Completed { output, .. } => println!("{output}"),
+        RunOutcome::Interrupted { .. } => println!("paused, waiting for an answer"),
+    }
+    Ok(())
+}
+```
+
+That example needs no key and no network — the runnable version is
+`examples/adk2_workflow.rs`:
+
+```bash
+cargo run --example adk2_workflow
+```
+
+## Your first agent with an LLM
+
+For a single LLM with tools, use `ChatModelAgent`:
 
 ```rust
 use std::sync::Arc;
 use synapse::adk::agent::{Agent, AgentInput};
-use synapse::adk::agent::react::GraphReActAgent;
+use synapse::adk::react::{ChatModelAgent, SimpleTool};
 use synapse::components::model::OpenAIModel;
 use synapse::schema::Message;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let model = Arc::new(OpenAIModel::new("gpt-4", "your-openai-key"));
+    let http = Arc::new(synapse::http_client::ReqwestHttpClient::new());
+    let model = Arc::new(OpenAIModel::new(http, "your-openai-key"));
 
-    let agent = GraphReActAgent::builder()
-        .name("assistant")
-        .description("A helpful AI assistant")
-        .with_model(model)
-        .max_steps(5)
-        .build()?;
+    let agent = ChatModelAgent::new("assistant", "A helpful AI assistant", model);
 
     let input = AgentInput {
         messages: vec![Message::user("Hello, who are you?")],
@@ -42,70 +76,38 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
 
     let event = agent.run(input).await?;
-
     if let Some(msg) = event.output.message {
-        println!("Agent: {:?}", msg);
+        println!("Agent: {msg:?}");
     }
-
     Ok(())
 }
 ```
 
-## Add a Tool
+## Add a tool
 
 ```rust
-use std::sync::Arc;
-use async_trait::async_trait;
-use synapse::components::tool::{BaseTool, InvokableTool, ToolError, ToolResult_};
-use synapse::schema::ToolInfo;
+use synapse::adk::react::SimpleTool;
 
-struct Calculator;
+let calc = Arc::new(SimpleTool::new(
+    "calculator",
+    "Performs basic arithmetic",
+    |args| Ok(format!("result for {args}")),
+));
 
-#[async_trait]
-impl BaseTool for Calculator {
-    fn info(&self) -> impl std::future::Future<Output = Result<ToolInfo, ToolError>> + Send {
-        async move {
-            Ok(ToolInfo {
-                name: "calculator".into(),
-                description: "Performs basic arithmetic".into(),
-                parameters: serde_json::json!({
-                    "type": "object",
-                    "properties": {
-                        "expression": {"type": "string"}
-                    },
-                    "required": ["expression"]
-                }),
-            })
-        }
-    }
-}
-
-#[async_trait]
-impl InvokableTool for Calculator {
-    async fn invoke(&self, arguments: String) -> ToolResult_ {
-        // Parse and evaluate expression
-        Ok("42".to_string())
-    }
-}
-
-let calc = Arc::new(Calculator);
-let agent = GraphReActAgent::builder()
-    .name("math-agent")
-    .with_model(model)
-    .with_tool(calc)
-    .build()?;
+let agent = ChatModelAgent::new("math-agent", "A calculator", model)
+    .with_tools(vec![calc]);
 ```
 
-## Run Tests
+## Run tests
 
 ```bash
-cargo test
+cargo test --lib
 ```
 
-All 205 tests run without external dependencies.
+The library tests run without external dependencies.
 
 ## Next Steps
 
-- [Build a Simple Agent](/howto/simple-agent) — Detailed walkthrough
-- [Architecture](/concepts/architecture) — Understand the framework
-- [Concepts](/concepts/agent) — Deep dive on each abstraction
+- [ADK 2.0 Compatibility](/concepts/adk2) — what is supported, what is retired
+- [Build a Simple Agent](/howto/simple-agent) — detailed walkthrough
+- [Architecture](/concepts/architecture) — understand the framework

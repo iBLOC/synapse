@@ -15,7 +15,7 @@ Create an agent that takes a user message and returns an LLM response.
 ```rust
 use std::sync::Arc;
 use synapse::adk::agent::{Agent, AgentInput};
-use synapse::adk::agent::react::GraphReActAgent;
+use synapse::adk::react::ChatModelAgent;
 use synapse::components::model::OpenAIModel;
 use synapse::llm::create_default_http_client;
 use synapse::schema::Message;
@@ -25,12 +25,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let http = create_default_http_client();
     let model = Arc::new(OpenAIModel::new(http, "sk-..."));
 
-    let agent = GraphReActAgent::builder()
-        .name("assistant")
-        .description("A helpful AI assistant")
-        .with_model(model)
-        .max_steps(5)
-        .build()?;
+    let agent = ChatModelAgent::new("assistant", "A helpful AI assistant", model);
 
     let input = AgentInput {
         messages: vec![Message::user("What is the meaning of life?")],
@@ -49,13 +44,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## What's happening?
 
-1. `OpenAIModel::new("gpt-4", key)` — Wraps OpenAI's API
-2. `GraphReActAgent::builder()` — Constructs a ReAct agent
-3. `.max_steps(5)` — Limit the agent to 5 LLM/tool iterations
-4. `agent.run(input)` — Executes the agent loop
-5. `event.output.message` — The final assistant message
+1. `OpenAIModel::new(http, key)` — wraps the OpenAI-compatible API
+2. `ChatModelAgent::new(name, description, model)` — a ReAct agent
+3. `agent.run(input)` — executes the agent loop
+4. `event.output.message` — the final assistant message
+
+> **Note.** `GraphReActAgent` and the supervisor family (`RouterSupervisor`,
+> `OrchestratorAgent`, `HandoffSupervisor`, `HybridSupervisor`) were
+> **retired** — they had zero consumers across the workspace. See
+> [ADK 2.0 Compatibility](/concepts/adk2) for what replaced them.
 
 ## Next Steps
 
-- [Add Tools to an Agent](/howto/agent-with-tools) — Enable tool use
-- [Multi-turn ReAct Agent](/howto/react-agent) — Conversational agent
+- [Add Tools to an Agent](/howto/agent-with-tools) — enable tool use
+- [Multi-turn ReAct Agent](/howto/react-agent) — conversational agent

@@ -4,17 +4,23 @@ title: Examples
 
 # Examples
 
-Runnable examples live in the repo's [`examples/`](https://github.com/iBLOC/synapse/tree/master/examples) directory. All of them compile with `cargo build --examples`; running one needs an OpenAI-compatible endpoint (replace the `sk-...` placeholder with your key).
+Runnable examples live in the repo's
+[`examples/`](https://github.com/iBLOC/synapse/tree/master/examples) directory.
+All Rust examples compile with `cargo build --examples`; running one usually
+needs an OpenAI-compatible endpoint (replace the `sk-...` placeholder with
+your key).
 
 | Example | Demonstrates |
 |---|---|
-| [`simple_agent`](https://github.com/iBLOC/synapse/blob/master/examples/simple_agent.rs) | Minimal agent: `OpenAIModel` + `GraphReActAgent`, one prompt in, one answer out |
-| [`agent_with_tools`](https://github.com/iBLOC/synapse/blob/master/examples/agent_with_tools.rs) | Custom tool (`BaseTool` + `InvokableTool`) bundled into a `ToolsNode` and attached to the ReAct loop |
-| [`react_agent`](https://github.com/iBLOC/synapse/blob/master/examples/react_agent.rs) | Multi-turn conversation — the caller owns the message history across turns |
+| [`adk2_workflow`](https://github.com/iBLOC/synapse/blob/master/examples/adk2_workflow.rs) | **The ADK 2.0 workflow runtime** — routing, node-level retry, and a human gate that pauses and resumes with an id-paired answer. **No key, no network.** |
 | [`rag_pipeline`](https://github.com/iBLOC/synapse/blob/master/examples/rag_pipeline.rs) | Chunk → embed → index → retrieve with the in-memory vector store |
-
 | [`a2a_interop_server`](https://github.com/iBLOC/synapse/blob/master/examples/a2a_interop_server.rs) | Hosts a Synapse agent as an A2A v1.0 server so another implementation can call it |
 | [`a2a_interop_client`](https://github.com/iBLOC/synapse/blob/master/examples/a2a_interop_client.rs) | Calls a remote A2A server (e.g. Google ADK) and prints its card and reply |
+
+> The `simple_agent`, `agent_with_tools` and `react_agent` examples were
+> removed together with the retired ADK 1.x agent family. The equivalent
+> material now lives in the how-to guides, and the runnable
+> ADK 2.0 path is `examples/adk2_workflow.rs`.
 
 ### Interop probes (Python)
 
@@ -52,10 +58,8 @@ a real model instead; the key stays in the environment.
 ```bash
 git clone https://github.com/iBLOC/synapse
 cd synapse
-cargo run --example simple_agent
+cargo run --example adk2_workflow
 ```
-
-Point the model at a local OpenAI-compatible server with `.with_base_url("http://localhost:port/v1")` if you don't want to use the hosted API.
 
 ## Adding an example
 
@@ -66,5 +70,6 @@ Point the model at a local OpenAI-compatible server with `.with_base_url("http:/
 
 ## Where to Go Next
 
+- [ADK 2.0 Compatibility](/concepts/adk2) — what is supported, what is retired
 - [Quick Start](/guide/quick-start) — a guided first agent
 - [How-to Guides](/howto/simple-agent) — step-by-step recipes

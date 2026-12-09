@@ -17,35 +17,32 @@ list its tools, and use them in a Synapse agent.
 ```rust
 use std::sync::Arc;
 use tokio::sync::Mutex;
-use synapse::mcp::StdioMcpClient;
-use synapse::mcp::tool::McpToolAdapter;
-use synapse::mcp::McpTool;
-use synapse::adk::agent::react::GraphReActAgent;
+use synapse::adk::agent::{Agent, AgentInput};
+use synapse::adk::react::ChatModelAgent;
 use synapse::components::model::OpenAIModel;
+use synapse::llm::create_default_http_client;
+use synapse::mcp::{McpToolAdapter, StdioMcpClient};
+use synapse::schema::Message;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let mut client = StdioMcpClient::spawn(
-        "python3",
-        &["my_mcp_server.py"],
-    )?;
+    let mut client = StdioMcpClient::spawn("python3", &["my_mcp_server.py"])?;
 
     let init_result = client.initialize().await?;
     println!("Connected to: {}", init_result.server_info.name);
 
-    let tools: Vec<McpTool> = client.list_tools().await?;
+    let tools = client.list_tools().await?;
 
     let client_arc = Arc::new(Mutex::new(client));
-    let mcp_tools: Vec<Arc<McpToolAdapter>> = tools.into_iter()
+    let mcp_tools: Vec<Arc<McpToolAdapter>> = tools
+        .into_iter()
         .map(|t| Arc::new(McpToolAdapter::new(t, client_arc.clone())))
         .collect();
 
-    let model = Arc::new(OpenAIModel::new("gpt-4", "sk-..."));
-    let agent = GraphReActAgent::builder()
-        .name("mcp-agent")
-        .with_model(model)
-        .with_tools(mcp_tools)
-        .build()?;
+    let http = create_default_http_client();
+    let model = Arc::new(OpenAIModel::new(http, "sk-..."));
+    let agent = ChatModelAgent::new("mcp-agent", "Uses MCP tools", model)
+        .with_tools(mcp_tools);
 
     let event = agent.run(AgentInput {
         messages: vec![Message::user("Use the MCP tool to do X")],
@@ -61,12 +58,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 ```rust
 use std::sync::Arc;
 use synapse::mcp::HttpMcpClient;
-use synapse::transport::DefaultHttpClient;
-use synapse::mcp::tool::McpToolAdapter;
 
-let http: Arc<dyn synapse::transport::HttpClient> =
-    Arc::new(DefaultHttpClient::new());
-let mut client = HttpMcpClient::new("https://mcp.example.com", http);
+let mut client = HttpMcpClient::new("https://mcp.example.com");
 client.initialize().await?;
 let tools = client.list_tools().await?;
 ```

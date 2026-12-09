@@ -4,56 +4,75 @@ title: MultiAgent Patterns
 
 # MultiAgent Patterns
 
-Synapse supports 4 MultiAgent coordination patterns. All implement
-the standard `Agent` trait, so they're interchangeable.
+> **The four supervisor patterns this page used to list are retired.**
+> `RouterSupervisor`, `OrchestratorAgent`, `HandoffSupervisor` and
+> `HybridSupervisor` were removed along with the ADK 1.x multi-agent
+> family; they had zero consumers across the workspace. What remains is
+> the ADK 2.0 way — coordination expressed as one graph.
 
-## Pattern Comparison
+## The pattern now: a graph of nodes
 
-| Pattern | Coordinator | Signal | Best For |
-|---------|-------------|--------|----------|
-| `RouterSupervisor` | LLM | Tool call | Single-task classification |
-| `OrchestratorAgent` | LLM | Parallel tool calls | Research, multi-perspective |
-| `HandoffSupervisor` | Rule-based | `event.action.transfer_to` | Multi-role conversations |
-| `HybridSupervisor` | LLM + handoff / LLM + handoff | Both | Complex flows with escalation |
+| Coordination need | How it is expressed now |
+|---|---|
+| Route to one of several specialists | A `RouterNode` emits a route value; exactly one branch is activated |
+| Fan out to several specialists | Several edges from one node; each branch runs |
+| Merge results back together | A `JoinNode` merges the upstream outputs |
+| Sequential hand-off | Explicit `link` edges — each node's output is the next node's input |
+| A person in the loop | A `HumanNode` pauses the graph and resumes with the answer |
+| A step that may fail and be retried | `RetryConfig` on that node |
+| A step that must not hang | `NodeConfig::timeout` on that node |
 
-## Quick API Reference
+## Quick API reference
 
 ```rust
-// Router
-RouterSupervisor::builder("name", model)
-    .add_agent(agent_a)
-    .add_agent(agent_b)
-    .build();
+use synapse::adk::workflow::prelude::*;
+use serde_json::Value;
+use std::sync::Arc;
 
-// Orchestrator
-OrchestratorAgent::builder("name", model)
-    .add_agent(agent_a)
-    .add_agent(agent_b)
-    .add_agent(agent_c)
-    .build();
+let mut wf = Workflow::new("multi-agent");
 
-// Handoff
-HandoffSupervisor::builder("name")
-    .add_agent("a", agent_a)
-    .add_agent("b", agent_b)
-    .entry_point("a")
-    .max_handoffs(5)
-    .build();
+// A router picks the branch.
+wf.add_node(
+    "router",
+    Arc::new(RouterNode::new("router", |_ctx, _input| async move {
+        Ok((Value::Null, vec!["WRITE".to_string()]))
+    })),
+);
 
-// Hybrid
-HybridSupervisor::builder("name", model)
-    .add_agent("a", agent_a)
-    .add_agent("b", agent_b)
-    .max_handoffs(5)
-    .build();
+// An existing agent is a node.
+wf.add_node(
+    "researcher",
+    Arc::new(AgentNode::new("researcher", researcher_agent)),
+);
+
+// So is a whole sub-workflow.
+wf.add_node(
+    "writer",
+    Arc::new(AgentNode::new("writer", Arc::new(WorkflowAgent::new(writer_wf)))),
+);
+
+wf.route(
+    "router",
+    vec![
+        (Route::string("RESEARCH"), "researcher"),
+        (Route::string("WRITE"), "writer"),
+    ],
+);
+
+let outcome = wf.run(Value::Null).await?;
 ```
 
-## Nesting
+## What this buys over the retired patterns
 
-All patterns can be nested. A `RouterSupervisor` can have a
-`HandoffSupervisor` as a sub-agent, etc.
+- **The branch is decided by the engine.** A route value activates exactly
+  one branch — the retired supervisors decided by an LLM tool call, which
+  could pick no branch at all.
+- **Per-step policy.** Retry and timeout belong to the node, not to the
+  whole loop.
+- **Nesting is ordinary composition.** A sub-workflow is just another
+  node.
 
 ## See Also
 
 - [MultiAgent concepts](/concepts/multiagent)
-- [How-to guides](/howto/multiagent-router)
+- [ADK 2.0 Compatibility](/concepts/adk2)
