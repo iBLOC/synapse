@@ -114,6 +114,63 @@ pub fn a2a_tasks_send_endpoint(lobe_url: &str) -> String {
     }
 }
 
+/// **叶区对 ICE 候选的回执** —— 候选**真的**被用起来没有。
+///
+/// ⚠️ **这一格是「失败要说真话」的落点** —— 端脑原来把 ICE 转发出去
+/// ⚠️ ⇒ ⇒ 完全静默（只写日志）⇒ ⇒ 客户端不知道候选到达了没到
+/// ⚠️ ⇒ ⇒ ⇒ 不知道「加进 peer connection 了没」⇒ ⇒ ⇒ ⇒ 现在额叶把结果**吐出来**
+/// ⚠️ ⇒ ⇒ ⇒ 端脑把它**转述**给客户端⇒ ⇒ ⇒ 判据才能站在接收方。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IceAck {
+    /// 候选**真的**加进 peer connection 了没有。
+    pub applied: bool,
+    /// 加进了几个参与者（多设备同场 ⇒ ⇒ 不止一个）。
+    pub applied_participants: u64,
+    /// 叶区说的失败原因（如有）。
+    pub apply_error: Option<String>,
+}
+
+/// **从叶区回包里取 ICE 回执** —— 只认**标准形状**。
+///
+/// ⚠️ **回包的文本是额叶 payload 的 JSON**（A2A 层把非字符串的
+/// ⚠️ payload 序列化成字符串）⇒ ⇒ 它是 `{"candidate_applied":…}`
+/// ⚠️ ⇒ ⇒ 而不是纯 SDP ⇒ ⇒ 两种文本的**取法不同**⇒ ⇒ 分开写。
+///
+/// ⚠️ **叶区没给回执 ⇒ ⇒ `None`** ⇒ ⇒ 端脑据此**响声报错**（不许默认「成功」）。
+pub fn extract_ice_ack(body: &Value) -> Option<IceAck> {
+    let text = body
+        .get("result")?
+        .get("artifacts")?
+        .as_array()?
+        .first()?
+        .get("parts")?
+        .as_array()?
+        .first()?
+        .get("text")?
+        .as_str()
+        .or_else(|| {
+            body.get("result")?
+                .get("parts")?
+                .as_array()?
+                .first()?
+                .get("text")?
+                .as_str()
+        })?;
+    let payload: Value = serde_json::from_str(text).ok()?;
+    let applied = payload.get("candidate_applied")?.as_bool()?;
+    Some(IceAck {
+        applied,
+        applied_participants: payload
+            .get("applied_participants")
+            .and_then(|v| v.as_u64())
+            .unwrap_or(0),
+        apply_error: payload
+            .get("apply_error")
+            .and_then(|v| v.as_str())
+            .map(|s| s.to_string()),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -238,6 +295,67 @@ mod tests {
         assert_eq!(
             a2a_tasks_send_endpoint("http://127.0.0.1:9100/api/a2a/"),
             "http://127.0.0.1:9100/api/a2a/tasks/send"
+        );
+    }
+
+    /// ⚠️ **承重**：颞叶说「候选加进了」⇒ ⇒ 端脑得能把这个事实**转述**给客户端。
+    #[test]
+    fn the_ice_ack_is_read_from_the_lobe_payload() {
+        let payload = json!({
+            "session_id": "session-abc",
+            "candidates_stored": 1,
+            "candidate_applied": true,
+            "applied_participants": 2,
+            "apply_error": null,
+            "status": "ok"
+        });
+        let body = json!({
+            "result": {
+                "artifacts": [{ "parts": [{ "type": "text", "text": payload.to_string() }] }]
+            }
+        });
+        let ack = extract_ice_ack(&body).expect("标准形状必须能取到回执");
+        assert!(ack.applied, "颞叶说加进了 ⇒ ⇒ 就得说加进了");
+        assert_eq!(ack.applied_participants, 2);
+        assert_eq!(ack.apply_error, None);
+    }
+
+    /// ⚠️ **负控**：颞叶说**没加进**⇒ ⇒ 回执就得说**没加进**（不许默认成功）。
+    #[test]
+    fn a_lobe_that_did_not_apply_the_candidate_says_so() {
+        let payload = json!({
+            "candidate_applied": false,
+            "applied_participants": 0,
+            "apply_error": "no remote description"
+        });
+        let body = json!({
+            "result": {
+                "artifacts": [{ "parts": [{ "type": "text", "text": payload.to_string() }] }]
+            }
+        });
+        let ack = extract_ice_ack(&body).expect("回执必须取得到");
+        assert!(!ack.applied);
+        assert_eq!(ack.applied_participants, 0);
+        assert_eq!(
+            ack.apply_error.as_deref(),
+            Some("no remote description"),
+            "失败原因得转述出来（不许吞掉）"
+        );
+    }
+
+    /// ⚠️ **负控**：颞叶**没给回执**⇒ ⇒ `None`⇒ ⇒ 端脑据此**响声报错**。
+    #[test]
+    fn a_lobe_without_an_ack_is_not_an_ack() {
+        assert_eq!(extract_ice_ack(&json!({})), None);
+        assert_eq!(
+            extract_ice_ack(&json!({"result": {"artifacts": [{"parts": [{"type": "text", "text": "v=0-answer"}]}]}})),
+            None,
+            "纯 SDP 不是回执（那是 answer 那一族）"
+        );
+        assert_eq!(
+            extract_ice_ack(&json!({"result": {"artifacts": [{"parts": [{"type": "text", "text": "{\"status\":\"ok\"}"}]}]}})),
+            None,
+            "没有 candidate_applied ⇒ ⇒ 就是没有回执（不许把「有回包」当「有回执」）"
         );
     }
 
