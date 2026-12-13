@@ -26,6 +26,20 @@
 //! `tool_input` ／ `*_output`）⇒ ⇒ 工具与输出是**能力档那一轴**
 //! ⇒ ⇒ 归成 `text` 就是骗人。
 
+/// **glob 简化版匹配器**（随「模型卡真相」规则表一起住在这里 ⇒ ⇒ 三仓共用
+/// 同一份匹配语义）。
+pub mod glob;
+
+/// **出厂「模型 → 输入模态」清单**（**模型卡真相**那一轴：官方文档说这条
+/// **模型**吃什么）⇒ ⇒ 与 neuron's **部署真相**那一轴分开 ⇒ ⇒ 两个轴
+/// **不许混**。
+pub mod input_modalities;
+
+pub use glob::glob_matches;
+pub use input_modalities::{
+    catalog_input_modalities, catalog_input_modalities_doc, InputModalityRule, RULES,
+};
+
 /// **输入模态词表** —— 全系统共用的**唯一**词表。
 ///
 /// ⚠️ `pdf` = 文档类输入（PDF ／ 文件）。上游若只说 `file` ⇒ 归到

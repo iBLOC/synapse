@@ -10,38 +10,14 @@
 //! 行为**（它确实是 GPT 的转发）。
 //!
 //! ⚠️ **没有前导 `*` 的模式是严格前缀**（`o1*` 不许命中 `proto1`）。
+//!
+//! ⚠️ **实现下沉到 `synapse-modalities` 小 crate**（2026-12-12）⇒ ⇒ 「模型卡
+//! 真相」那一轴的规则表住在**同一个 crate** ⇒ ⇒ 三个仓（synapse / neuron /
+//! 端脑）引**同一份匹配语义** ⇒ ⇒ 「同一条 id 两边给出不同答案」不许发生。
 
 /// glob 简化版：`*` 匹配任意串（首段在无前导通配时按**前缀**命中）。
 pub(crate) fn matches(pattern: &str, id: &str) -> bool {
-    if !pattern.contains('*') {
-        return pattern == id;
-    }
-    let parts: Vec<&str> = pattern.split('*').collect();
-    let mut cursor = 0usize;
-    let leading_wildcard = pattern.starts_with('*');
-    for (i, part) in parts.iter().enumerate() {
-        if part.is_empty() {
-            continue;
-        }
-        // ⚠️ 用 `get` 而不是直接切片 —— id 里可能有非 ASCII（模型名可以是中文）
-        // ⇒ ⇒ 字节下标落在字符中间会 panic ⇒ ⇒ 这里判 None 当**不匹配**。
-        let Some(rest) = id.get(cursor..) else {
-            return false;
-        };
-        if i == 0 && !leading_wildcard {
-            // 无前导 `*` ⇒ 首段必须**前缀**命中（`o1*` 不许命中 `proto1`）。
-            if !rest.starts_with(part) {
-                return false;
-            }
-            cursor += part.len();
-            continue;
-        }
-        match rest.find(part) {
-            Some(pos) => cursor += pos + part.len(),
-            None => return false,
-        }
-    }
-    pattern.ends_with('*') || cursor == id.len()
+    synapse_modalities::glob::glob_matches(pattern, id)
 }
 
 #[cfg(test)]

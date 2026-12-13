@@ -112,14 +112,42 @@ pub async fn register_with_encephalon_public(
     }
 }
 
+/// **登记面要 admin 钥匙** —— 大脑的 `/telencephalon/lobes/*` 是**写门**
+/// ⇒ ⇒ 没带钥匙的登记 ⇒ ⇒ **401** ⇒ ⇒ 而叶区那边只有一行 `warn!`
+/// ⇒ ⇒ ⇒ 「登记静默失败」⇒ ⇒ ⇒ 后果：**大脑的叶区表里那枚叶区永远没有 URL**
+/// ⇒ ⇒ ⇒ 而语音那一支要的正是 URL（`lobe.url.is_some()`）⇒ ⇒ ⇒
+/// ⇒ ⇒ ⇒ ⇒ 于是「握上了、却没有大脑」——**失败长得像成功**。
+///
+/// ⇒ ⇒ 所以登记**必须**递钥匙 ⇒ ⇒ 钥匙从环境变量拿 ⇒ ⇒ 与大脑自己那份
+/// ⇒ ⇒ **同一个名字**（`TELENCEPHALON_ADMIN_KEY` ⇒ 旧名 `CORTEX_ADMIN_KEY`）
+/// ⇒ ⇒ ⇒ 免得「两处各起一个名字 ⇒ ⇒ 两边永远对不上」。
+fn admin_token() -> Option<String> {
+    std::env::var("TELENCEPHALON_ADMIN_KEY")
+        .or_else(|_| std::env::var("CORTEX_ADMIN_KEY"))
+        .ok()
+        .map(|k| k.trim().to_string())
+        .filter(|k| !k.is_empty())
+}
+
 async fn post_json(url: &str, body: &Value) -> Result<(), RegisterFailure> {
+    post_json_with_token(url, body, admin_token().as_deref()).await
+}
+
+async fn post_json_with_token(
+    url: &str,
+    body: &Value,
+    admin_token: Option<&str>,
+) -> Result<(), RegisterFailure> {
     let client = crate::http_client::builder_for(url)
         .timeout(Duration::from_secs(5))
         .build()
         .map_err(|e| RegisterFailure::Other(format!("reqwest: {e}")))?;
-    let resp = client
-        .post(url)
-        .json(body)
+    let mut req = client.post(url).json(body);
+    // ⚠️ **带钥匙** —— 登记面是写门 ⇒ ⇒ 没它就是 401 ⇒ ⇒ ⇒ 「登记静默失败」。
+    if let Some(token) = admin_token {
+        req = req.header("X-Admin-Token", token);
+    }
+    let resp = req
         .send()
         .await
         .map_err(|e| RegisterFailure::Other(format!("send: {e}")))?;
@@ -167,6 +195,57 @@ mod tests {
             let _ = axum::serve(listener, router).await;
         });
         (format!("http://{addr}"), seen)
+    }
+
+    /// 起一个**只挂指定路由**的假端脑，并把**请求头**也记下来。
+    ///
+    /// ⚠️ **为什么另起一个** —— 「钥匙**真的**送到了」这一格要判的是
+    /// ⇒ ⇒ **头**（不是请求体）⇒ ⇒ ⇒ 而原来的那个只记请求体。
+    async fn spawn_fake_brain_with_headers(
+        mount: &'static str,
+    ) -> (String, Arc<Mutex<Vec<Vec<(String, String)>>>>) {
+        let seen: Arc<Mutex<Vec<Vec<(String, String)>>>> = Arc::new(Mutex::new(Vec::new()));
+        let sink = Arc::clone(&seen);
+        let router: Router = Router::new().route(
+            mount,
+            post(
+                move |headers: axum::http::HeaderMap, _body: axum::Json<Value>| {
+                    let sink = Arc::clone(&sink);
+                    async move {
+                        let pairs = headers
+                            .iter()
+                            .map(|(k, v)| {
+                                (
+                                    k.as_str().to_string(),
+                                    v.to_str().unwrap_or_default().to_string(),
+                                )
+                            })
+                            .collect();
+                        sink.lock().unwrap().push(pairs);
+                        axum::http::StatusCode::OK
+                    }
+                },
+            ),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            let _ = axum::serve(listener, router).await;
+        });
+        (format!("http://{addr}"), seen)
+    }
+
+    /// 从记下来的头里找一把钥匙。
+    fn header_value(
+        seen: &Arc<Mutex<Vec<Vec<(String, String)>>>>,
+        name: &str,
+    ) -> Option<String> {
+        let guard = seen.lock().unwrap();
+        let first = guard.first()?;
+        first
+            .iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case(name))
+            .map(|(_, v)| v.clone())
     }
 
     #[test]
@@ -260,6 +339,61 @@ mod tests {
             assert!(result.is_ok(), "registration failed: {result:?}");
             let bodies = seen.lock().unwrap();
             assert_eq!(bodies[0]["public_url"], "http://192.168.1.20:9500");
+        });
+    }
+
+    /// ⚠️⚠️ **登记必须带 admin 钥匙**（2026-12-10，真机取证）——
+    ///
+    /// ⇒ ⇒ 大脑的 `/telencephalon/lobes/*` 是**写门** ⇒ ⇒ 没带钥匙的登记
+    /// ⇒ ⇒ ⇒ **401** ⇒ ⇒ ⇒ 而叶区那边只有一行 `warn!` ⇒ ⇒ ⇒
+    /// ⇒ ⇒ ⇒ 「登记静默失败」⇒ ⇒ ⇒ **大脑的叶区表里那枚叶区永远没有 URL**
+    /// ⇒ ⇒ ⇒ ⇒ 而语音那一支要的正是 URL ⇒ ⇒ ⇒ ⇒ 「握上了、却没有大脑」。
+    ///
+    /// ⇒ ⇒ 这条判据钉的是「钥匙**真的**送到了」——不是「我们打算送」。
+    #[test]
+    fn the_registration_carries_the_admin_token() {
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        rt.block_on(async {
+            let (base, seen) =
+                spawn_fake_brain_with_headers("/telencephalon/lobes/{name}").await;
+            let card = card("http://127.0.0.1:8090");
+            let result = post_json_with_token(
+                &format!("{base}{MODERN_PATH}/{}", card.name),
+                &serde_json::json!({"kind": "native", "url": card.url}),
+                Some("k10-admin-key"),
+            )
+            .await;
+            assert!(result.is_ok(), "registration failed: {result:?}");
+            let token = header_value(&seen, "x-admin-token");
+            assert_eq!(
+                token.as_deref(),
+                Some("k10-admin-key"),
+                "钥匙没送到登记面 ⇒ ⇒ 叶区永远登不进带钥匙的大脑"
+            );
+        });
+    }
+
+    /// ⚠️ **没配钥匙 ⇒ ⇒ 不许送空串** —— 空串会被门当成「带了一个错钥匙」
+    /// ⇒ ⇒ ⇒ 401 ⇒ ⇒ ⇒ 而「不送」才是「没配」⇒ ⇒ ⇒ 两者**分开**。
+    #[test]
+    fn no_admin_token_means_no_header_at_all() {
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        rt.block_on(async {
+            let (base, seen) =
+                spawn_fake_brain_with_headers("/telencephalon/lobes/{name}").await;
+            let card = card("http://127.0.0.1:8090");
+            let result = post_json_with_token(
+                &format!("{base}{MODERN_PATH}/{}", card.name),
+                &serde_json::json!({"kind": "native", "url": card.url}),
+                None,
+            )
+            .await;
+            assert!(result.is_ok(), "registration failed: {result:?}");
+            assert_eq!(
+                header_value(&seen, "x-admin-token"),
+                None,
+                "没配钥匙却送了一个头 ⇒ ⇒ 那是「骗门」"
+            );
         });
     }
 }
