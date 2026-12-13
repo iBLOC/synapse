@@ -42,14 +42,14 @@ my-agent/
 ```toml
 [package]
 name = "my-agent"
-version = "0.1.0"
+version = "0.0.1"
 edition = "2021"
 
 [lib]
 crate-type = ["cdylib"]          # MUST be cdylib for wasm32-wasip2
 
 [dependencies]
-synapse = { version = "0.1", default-features = false, features = ["wasm"] }
+synapse = { version = "0.0.1", default-features = false, features = ["wasm"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 wit-bindgen = "0.30"             # for synapse:host/* ABI generation

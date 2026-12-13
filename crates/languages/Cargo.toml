@@ -1,6 +1,6 @@
 [package]
 name = "synapse-languages"
-version = "0.1.0"
+version = "0.0.1"
 edition = "2024"
 rust-version = "1.97"
 description = "Canonical language vocabulary, detector and capability semantics — shared by neuron, the brain and every client"

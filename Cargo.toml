@@ -1,6 +1,6 @@
 [package]
 name = "synapse"
-version = "0.1.0"
+version = "0.0.1"
 edition = "2024"
 # ⚠️ 2026-11-20（依赖大版本刀）：1.94 → 1.97 —— wasmtime 50（MSRV 1.97）
 # 顶穿了旧地板；本机/CI 默认工具链 1.99 满足 ⇒ 消费方（telencephalon/

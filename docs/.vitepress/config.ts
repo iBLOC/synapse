@@ -36,7 +36,7 @@ export default defineConfig({
             ],
           },
           {
-            text: 'v0.1.0',
+            text: 'v0.0.1',
             items: [
               { text: 'Changelog', link: '/CHANGELOG' },
               { text: 'Roadmap', link: '/roadmap' },
@@ -155,7 +155,7 @@ export default defineConfig({
             ],
           },
           {
-            text: 'v0.1.0',
+            text: 'v0.0.1',
             items: [
               { text: '更新日志', link: '/CHANGELOG' },
               { text: '路线图', link: '/zh/roadmap' },
