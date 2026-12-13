@@ -207,7 +207,7 @@ impl ToolHandler for EchoHandler {
     }
 }
 
-let server = SimpleMcpServer::new("my-server", "0.1.0")
+let server = SimpleMcpServer::new("my-server", "0.0.1")
     .with_tool("echo", "echo the input", None, EchoHandler);
 ```
 

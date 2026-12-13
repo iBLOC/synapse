@@ -14,7 +14,7 @@ Synapse 通过可选的 `opentelemetry` feature 提供 OpenTelemetry 集成。�
 
 ```toml
 [dependencies]
-synapse = { version = "0.1", features = ["opentelemetry"] }
+synapse = { version = "0.0.1", features = ["opentelemetry"] }
 ```
 
 或通过命令行：

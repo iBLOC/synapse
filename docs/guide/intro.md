@@ -46,7 +46,7 @@ Use Synapse when you need:
 
 ## Project Status
 
-- **Version:** 0.1.0
+- **Version:** 0.0.1
 - **License:** Apache 2.0
 - **Tests:** 557 passing
 - **Production-ready components:** Core agent / RAG / MCP / A2A / ADK 2.0 workflow

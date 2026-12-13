@@ -43,7 +43,7 @@ Synapse 的独特优势：
 
 ## 项目状态
 
-  - 版本：0.1.0
+  - 版本：0.0.1
   - 许可证：Apache 2.0
   - 测试：557 个 lib 单测全绿
   - 可上生产的组件：核心 agent/RAG/MCP/A2A/MultiAgent
