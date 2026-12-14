@@ -13,7 +13,9 @@
 //!
 //! 1. **显式覆盖**（[`set_base_url`]）—— 宿主给的，最响。
 //! 2. `HIPPOCAMPUS_HOST` 环境变量。
-//! 3. `${TELENCEPHALON_PUBLIC_URL}` ＋ `/hippocampus`。
+//! 3. `${ENCEPHALON_PUBLIC_URL}` ＋ `/hippocampus`（**新名优先**；
+//!    旧名 `${TELENCEPHALON_PUBLIC_URL}` 与更旧的 `${CORTEX_PUBLIC_URL}`
+//!    仍被接受 —— 但**只在前一个为空时**才轮到它们（空串**不遮蔽**下一个候选）。
 //! 4. `http://localhost:60080/hippocampus`（本机）。
 //!
 //! ## 为什么地址可以带路径前缀
@@ -25,7 +27,7 @@
 //!
 //! ## 为什么住在 synapse
 //!
-//! 端脑（telencephalon）、前额叶（prefrontal）、桌面端、移动端都依赖
+//! 大脑（encephalon）、前额叶（prefrontal）、桌面端、移动端都依赖
 //! synapse ⇒ ⇒ 「海马体在哪儿」这条规则只有一份 ⇒ ⇒ 谁也不会自己
 //! 再抄一遍优先级。
 
@@ -57,13 +59,37 @@ pub fn base_url() -> Option<String> {
 /// ⚠️ 保持纯函数（不吃全局状态）⇒ ⇒ 它可以被单独测，也可以被
 /// [`resolve`] 复用 ⇒ ⇒ 「一条规则」真的只有一份。
 pub fn resolve_hippocampus_url(
-    telencephalon_public_url: Option<&str>,
+    brain_public_url: Option<&str>,
     hippocampus_host: Option<&str>,
 ) -> String {
-    let telencephalon_base = telencephalon_public_url.unwrap_or("http://localhost:60080");
+    let brain_base = brain_public_url.unwrap_or("http://localhost:60080");
     hippocampus_host
         .map(String::from)
-        .unwrap_or_else(|| format!("{telencephalon_base}/hippocampus"))
+        .unwrap_or_else(|| format!("{brain_base}/hippocampus"))
+}
+
+/// 环境变量那条路的**候选名**（**新名优先**，旧名仍被接受）。
+///
+/// ⚠️ **顺序是契约**：新名 → 旧名 → 更旧的名字 ⇒ ⇒ 迁得完、也回得住。
+/// ⚠️ `TELENCEPHALON_PUBLIC_URL` 是**旧名**（端脑时代的那个字面量）
+///   ⇒ ⇒ 留着是**兼容**，不是「忘了改」。
+const PUBLIC_URL_ENV_CANDIDATES: [&str; 3] = [
+    "ENCEPHALON_PUBLIC_URL",
+    "TELENCEPHALON_PUBLIC_URL",
+    "CORTEX_PUBLIC_URL",
+];
+
+/// 候选值里取**第一个非空**的那个。
+///
+/// ⚠️ **为什么不是「第一个存在」**：空串会**遮蔽**后面的候选
+///   （2026-12-12 那刀踩过的坑：新名被配成空串 ⇒ ⇒ 旧名被遮蔽
+///   ⇒ ⇒ 地址链整个断掉 ⇒ ⇒ 症状是「配了却连不上」）。
+/// ⚠️ **纯函数**（不吃全局状态）⇒ ⇒ 它可以被单独测。
+fn first_non_empty<I: IntoIterator<Item = String>>(values: I) -> Option<String> {
+    values
+        .into_iter()
+        .map(|s| s.trim().to_string())
+        .find(|s| !s.is_empty())
 }
 
 /// 海马体的 base URL —— 完整优先级链。
@@ -77,12 +103,12 @@ pub fn resolve() -> String {
             return normalize(host);
         }
     }
-    let public = std::env::var("TELENCEPHALON_PUBLIC_URL")
-        .ok()
-        .or_else(|| std::env::var("CORTEX_PUBLIC_URL").ok())
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| "http://localhost:60080".to_string());
+    let public = first_non_empty(
+        PUBLIC_URL_ENV_CANDIDATES
+            .iter()
+            .filter_map(|k| std::env::var(*k).ok()),
+    )
+    .unwrap_or_else(|| "http://localhost:60080".to_string());
     resolve_hippocampus_url(Some(&public), None)
 }
 
@@ -123,6 +149,23 @@ mod tests {
         set_base_url(Some("   ".to_string()));
         assert!(base_url().is_none());
         set_base_url(None);
+    }
+
+    #[test]
+    fn an_empty_env_value_does_not_shadow_the_next_candidate() {
+        // ⚠️ 空串**不许**遮蔽后面的候选（2026-12-12 那刀的坑）
+        assert_eq!(
+            first_non_empty(
+                vec![
+                    String::new(),
+                    "   ".to_string(),
+                    "http://myhost:60080".to_string(),
+                ]
+                .into_iter()
+            ),
+            Some("http://myhost:60080".to_string())
+        );
+        assert_eq!(first_non_empty(vec![String::new()].into_iter()), None);
     }
 
     #[test]

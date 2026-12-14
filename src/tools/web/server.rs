@@ -1,7 +1,7 @@
-//! 把这一层**出**成 MCP server —— 端脑注册它就能用。
+//! 把这一层**出**成 MCP server —— 大脑注册它就能用。
 //!
-//! 端脑那侧是**数据面**注册（`McpServerRecord.transport` = stdio／http）
-//! ⇒ ⇒ 这一层只要能给出一个能跑的 MCP server，端脑就接得上，
+//! 大脑那侧是**数据面**注册（`McpServerRecord.transport` = stdio／http）
+//! ⇒ ⇒ 这一层只要能给出一个能跑的 MCP server，大脑就接得上，
 //! 而**模型看到的是我们自己的三个名字**（`web_*`），不是引擎那 38 个。
 
 use std::sync::Arc;

@@ -158,7 +158,7 @@ pub struct EventActions {
 ///   第几次尝试」
 ///   —— 官方**没有**这两个字段（官方把它们放在**运行记账**里：`NodeState.Attempt`、
 ///   workflow 名在 run state）⇒ ⇒ **我们的运行记账不进官方字段位** ⇒ ⇒ 事件
-///   的 wire 形状**只留官方字段**；那两个值改由**信封那一层**带（端脑的
+///   的 wire 形状**只留官方字段**；那两个值改由**信封那一层**带（大脑的
 ///   `FlowEvent` / `FlowTraceEvent`）⇒ ⇒ 一份信息都没丢。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Event {

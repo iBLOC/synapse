@@ -13,7 +13,7 @@
 //! ⚠️ **fake-IP**：Clash/mihomo 之类的代理栈把**每个**名字映到
 //! 198.18.0.0/15 ⇒ ⇒ 严格模式下这台机器**一个站都打不开**
 //! （实测：`example.com` → 198.18.0.249 ⇒ 被判 forbidden）。
-//! ⇒ ⇒ 所以本层**照端脑 `mcp::http_transport` 的口径**：先探测这台机器
+//! ⇒ ⇒ 所以本层**照大脑 `mcp::http_transport` 的口径**：先探测这台机器
 //! 的解析器是不是 fake-IP，是就**只**放开 benchmark 段 ——
 //! **字面**私网／环回／link-local 照拒；名字仍然要解析（解析到真私网
 //! ⇒ 照拒）⇒ ⇒ 这比「fake-IP 模式下根本不解析」更严。
@@ -22,7 +22,7 @@ use std::net::{IpAddr, ToSocketAddrs};
 
 use crate::wasm::host_http::ip_is_disallowed_with;
 
-/// 探测器探针名（同端脑 `mcp::http_transport` 的口径）：一个到处都存在的名字。
+/// 探测器探针名（同大脑 `mcp::http_transport` 的口径）：一个到处都存在的名字。
 const RESOLVER_PROBE_NAME: &str = "example.com";
 
 /// 门没放行时的原因。
@@ -40,7 +40,7 @@ pub enum UrlPolicyError {
 
 /// 这台机器的解析器是不是 fake-IP（把每个名字映到 198.18.0.0/15）？
 ///
-/// **探测**，不是假设 —— 端脑那条路也是这么做的。
+/// **探测**，不是假设 —— 大脑那条路也是这么做的。
 pub fn detect_fakeip_resolver() -> bool {
     match (RESOLVER_PROBE_NAME, 0u16).to_socket_addrs() {
         Ok(addrs) => addrs.map(|sa| sa.ip()).any(is_benchmark_v4),

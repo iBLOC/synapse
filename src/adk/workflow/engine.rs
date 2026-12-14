@@ -165,7 +165,7 @@ pub struct Workflow {
     /// ⚠️ **官方 `invocationId`** —— 官方口径（逐字）：*「history is attributed
     ///   to a run by invocation ID, not by this name」* ⇒ ⇒ 这一枚 id 是
     ///   **「本次运行」**的标识 ⇒ ⇒ 事件上的 `invocationId` 必须**一次 run 一枚**
-    ///   ⇒ ⇒ 宿主系统**已经有自己的 run id** 时（端脑的 `execution_id`）⇒ ⇒
+    ///   ⇒ ⇒ 宿主系统**已经有自己的 run id** 时（大脑的 `execution_id`）⇒ ⇒
     ///   让它**进来** ⇒ ⇒ 引擎发的与宿主自己补的事件**是同一枚** ⇒ ⇒ 官方
     ///   消费者按 invocationId 归并历史时**不会把一次运行劈成两半**。
     pub invocation_id: Option<String>,

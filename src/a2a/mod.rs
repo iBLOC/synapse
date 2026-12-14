@@ -21,9 +21,9 @@ pub mod card;
 pub mod extension;
 pub mod protocol;
 
-/// **WebRTC 信令那一跳的契约** —— 端脑发、颞叶收（见模块文档）。
+/// **WebRTC 信令那一跳的契约** —— 大脑发、颞叶收（见模块文档）。
 ///
-/// ⚠️ 归**家族级 crate** 是因为「发侧形状」原来只有端脑一份手搓的
+/// ⚠️ 归**家族级 crate** 是因为「发侧形状」原来只有大脑一份手搓的
 /// ⇒ ⇒ 它把 `params.id` 设成随机 task id ⇒ ⇒ 颞叶按会话分组那一格是空的。
 pub mod webrtc;
 

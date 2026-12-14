@@ -256,7 +256,7 @@ pub static RULES: &[InputModalityRule] = &[
     rule("*mimo-v2.5-asr*", &["audio"], DOC_MIMO_MODELS),
     // ── 本机内置模型（neuron 内置目录那一族）───────────────────────────
     // ⚠️ **为什么本地模型也要进「出厂清单」** —— 这张表是**产品知识**
-    // （随版本走），而端脑读面的模态来源是「上游 → 出厂清单 → 兜底 text」
+    // （随版本走），而大脑读面的模态来源是「上游 → 出厂清单 → 兜底 text」
     // ⇒ ⇒ **neuron 内置目录不报模态**（它的能力目录用的是另一套枚举词
     // `ImageInput`/`TextInput`）⇒ ⇒ 本地模型过去**一条都落兜底 text**
     // ⇒ ⇒ 形态落 `llm` ⇒ ⇒ **本机明明有能看图的模型，枕叶那一档看不见它**。
@@ -334,8 +334,8 @@ pub fn catalog_input_modalities_doc(model_id: &str) -> Option<&'static str> {
 /// ③ `modalities.input`
 ///
 /// ⚠ 返的是**原值**（不归一）⇒ ⇒ 「归一 ＋ 判来源」是**读面**的活
-/// （端脑读面 `effective_input_modalities`）⇒ ⇒ 这里只回答
-/// 「**上游说了什么**」⇒ ⇒ **目录层与端脑写面共用这一条口径**
+/// （大脑读面 `effective_input_modalities`）⇒ ⇒ 这里只回答
+/// 「**上游说了什么**」⇒ ⇒ **目录层与大脑写面共用这一条口径**
 /// （别各写一套 ⇒ ⇒ 上游换个形状两处不会跑偏）。
 pub fn pick_upstream_modalities(
     architecture: &[String],
@@ -355,7 +355,7 @@ pub fn pick_upstream_modalities(
     Vec::new()
 }
 
-/// 上游给的输入模态原值（从**原始 JSON** 里取）—— 端脑的写面用它。
+/// 上游给的输入模态原值（从**原始 JSON** 里取）—— 大脑的写面用它。
 ///
 /// ⚠ 形状判定与 `pick_upstream_modalities` **同一套**。
 pub fn upstream_input_modalities(model: &serde_json::Value) -> Vec<String> {
@@ -516,7 +516,7 @@ mod tests {
     ///   * `tencent/WeVisOne-VL-2B` / `-4B` ⇒ 「single-turn **image**
     ///     perception (video grids are rejected)」⇒ ⇒ 文本 + 图片，**不吃视频**
     ///
-    /// ⚠️ **为什么这一族必须登记** —— 端脑读面的模态来源是
+    /// ⚠️ **为什么这一族必须登记** —— 大脑读面的模态来源是
     /// 「上游 → 出厂清单 → 兜底 text」，而 **neuron 内置目录不报模态**
     /// ⇒ ⇒ 本地模型过去**一条都落兜底 text** ⇒ ⇒ 形态落 `llm`
     /// ⇒ ⇒ **本机明明有能看图的模型，枕叶那一档看不见它**（用户原话：
@@ -618,7 +618,7 @@ mod tests {
     // 那一族现在住在**词表自己旁边** ⇒ ⇒ 谁动了词表 ⇒ ⇒ 判据就在眼前。
 
     /// ⚠️ **上游的三种形状只有一套口径**（2026-11-16）—— 目录层与
-    /// 端脑写面共用 `pick_upstream_modalities` ⇒ ⇒ 上游换个字段名两处
+    /// 大脑写面共用 `pick_upstream_modalities` ⇒ ⇒ 上游换个字段名两处
     /// 不会跑偏。
     #[test]
     fn the_upstream_shapes_are_picked_in_one_place() {

@@ -1,11 +1,11 @@
-//! **WebRTC 信令那一跳的契约** —— 端脑发、颞叶收。
+//! **WebRTC 信令那一跳的契约** —— 大脑发、颞叶收。
 //!
 //! ## 这一格归谁
 //!
-//! ⚠️ 「发侧形状」只有端脑一个使用者 ⇒ ⇒ 它**自己手搓**了一份 `json!` ⇒ ⇒
+//! ⚠️ 「发侧形状」只有大脑一个使用者 ⇒ ⇒ 它**自己手搓**了一份 `json!` ⇒ ⇒
 //! ⇒ 那份把 `params.id` 设成**随机 task id** ⇒ ⇒ 颞叶按会话分组的那一格
 //! ⇒ ⇒ **在真链路上是空的** ⇒ ⇒ 多设备同场 ⇒ ⇒ 各听各的。
-//! ⇒ ⇒ 所以「发侧形状」归**家族级 crate**（这里）⇒ ⇒ 端脑**调它** ⇒ ⇒
+//! ⇒ ⇒ 所以「发侧形状」归**家族级 crate**（这里）⇒ ⇒ 大脑**调它** ⇒ ⇒
 //! ⇒ ⇒ 「不许各写各的」这一族**结构上**不可能复发。
 //!
 //! ## 三份形状
@@ -16,20 +16,20 @@
 //!
 //! ## ⚠️ 不许有 echo 兜底
 //!
-//! 叶区没答 ⇒ ⇒ **没有 answer** ⇒ ⇒ 端脑必须**响亮报错**
+//! 叶区没答 ⇒ ⇒ **没有 answer** ⇒ ⇒ 大脑必须**响亮报错**
 //! （`SignalingMessage::Error`）⇒ ⇒ 把客户端自己的 SDP 当 answer 发回去 ⇒ ⇒
-//! ⇒ 客户端握不上 ⇒ ⇒ 而端脑日志还写「forwarded offer to lobe」⇒ ⇒
+//! ⇒ 客户端握不上 ⇒ ⇒ 而大脑日志还写「forwarded offer to lobe」⇒ ⇒
 //! ⇒ **失败长得像成功**。
 
 use serde_json::{json, Value};
 
-/// 叶区那一侧的 skill 名（颞叶的 `webrtc/offer` 别名 —— 端脑一行都不用改）。
+/// 叶区那一侧的 skill 名（颞叶的 `webrtc/offer` 别名 —— 大脑一行都不用改）。
 pub const OFFER_SKILL: &str = "webrtc/offer";
 
 /// ICE candidate 那一侧的 skill 名。
 pub const ICE_SKILL: &str = "webrtc/ice";
 
-/// **转发 offer 给叶区的那份请求** —— 端脑逐字用它。
+/// **转发 offer 给叶区的那份请求** —— 大脑逐字用它。
 ///
 /// ⚠️ **`params.id` ＝ 会话 id**（不是随机 task id）—— 叶区把 `params.id`
 /// 当**会话 id** 注入 skill 上下文（`session_id`）⇒ ⇒ 多设备（手机／ESP32／电脑）
@@ -69,11 +69,11 @@ pub fn webrtc_ice_request(session_id: &str, candidate: &Value) -> Value {
 
 /// **从叶区回包里取纯 SDP** —— 只认**标准形状**。
 ///
-/// ⚠️ **不许兜底成整段 JSON** —— 端脑原来那句 `body.to_string()` ⇒ ⇒
+/// ⚠️ **不许兜底成整段 JSON** —— 大脑原来那句 `body.to_string()` ⇒ ⇒
 /// ⇒ 客户端把一坨 JSON 当 SDP ⇒ ⇒ 握不上 ⇒ ⇒ **失败长得像成功**。
 ///
 /// ⚠️ **认两格**（标准 artifacts ＋ 旧的扁平 parts）⇒ ⇒ 但**只认**这两格 ⇒ ⇒
-/// ⇒ 别的形状一律 `None` ⇒ ⇒ 端脑据此**响亮报错**。
+/// ⇒ 别的形状一律 `None` ⇒ ⇒ 大脑据此**响亮报错**。
 pub fn extract_answer_sdp(body: &Value) -> Option<String> {
     let result = body.get("result")?;
     if let Some(text) = result
@@ -98,12 +98,12 @@ pub fn extract_answer_sdp(body: &Value) -> Option<String> {
 }
 
 
-/// **叶区地址 ⇒ ⇒ A2A 入口** —— 端脑转发时要用的那个**完整 endpoint**。
+/// **叶区地址 ⇒ ⇒ A2A 入口** —— 大脑转发时要用的那个**完整 endpoint**。
 ///
 /// ⚠️ **两种形状都在真链路上出现过**：
 /// · 叶区公布的 url **含** `/api/a2a`（AgentCard 的语义＝**入口**）⇒ ⇒ 补 `/tasks/send`；
 /// · 叶区公布的 url 是 **base**（不含 `/api/a2a`）⇒ ⇒ 补 `/api/a2a/tasks/send`。
-/// ⇒ ⇒ 不许各写各的（端脑一处拼一次、别处拼一次 ⇒ ⇒ 形状迟早对不上）
+/// ⇒ ⇒ 不许各写各的（大脑一处拼一次、别处拼一次 ⇒ ⇒ 形状迟早对不上）
 /// ⇒ ⇒ 这一族**归这里**。
 pub fn a2a_tasks_send_endpoint(lobe_url: &str) -> String {
     let base = lobe_url.trim_end_matches('/');
@@ -116,10 +116,10 @@ pub fn a2a_tasks_send_endpoint(lobe_url: &str) -> String {
 
 /// **叶区对 ICE 候选的回执** —— 候选**真的**被用起来没有。
 ///
-/// ⚠️ **这一格是「失败要说真话」的落点** —— 端脑原来把 ICE 转发出去
+/// ⚠️ **这一格是「失败要说真话」的落点** —— 大脑原来把 ICE 转发出去
 /// ⚠️ ⇒ ⇒ 完全静默（只写日志）⇒ ⇒ 客户端不知道候选到达了没到
 /// ⚠️ ⇒ ⇒ ⇒ 不知道「加进 peer connection 了没」⇒ ⇒ ⇒ ⇒ 现在额叶把结果**吐出来**
-/// ⚠️ ⇒ ⇒ ⇒ 端脑把它**转述**给客户端⇒ ⇒ ⇒ 判据才能站在接收方。
+/// ⚠️ ⇒ ⇒ ⇒ 大脑把它**转述**给客户端⇒ ⇒ ⇒ 判据才能站在接收方。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct IceAck {
     /// 候选**真的**加进 peer connection 了没有。
@@ -136,7 +136,7 @@ pub struct IceAck {
 /// ⚠️ payload 序列化成字符串）⇒ ⇒ 它是 `{"candidate_applied":…}`
 /// ⚠️ ⇒ ⇒ 而不是纯 SDP ⇒ ⇒ 两种文本的**取法不同**⇒ ⇒ 分开写。
 ///
-/// ⚠️ **叶区没给回执 ⇒ ⇒ `None`** ⇒ ⇒ 端脑据此**响声报错**（不许默认「成功」）。
+/// ⚠️ **叶区没给回执 ⇒ ⇒ `None`** ⇒ ⇒ 大脑据此**响声报错**（不许默认「成功」）。
 pub fn extract_ice_ack(body: &Value) -> Option<IceAck> {
     let text = body
         .get("result")?
@@ -171,15 +171,15 @@ pub fn extract_ice_ack(body: &Value) -> Option<IceAck> {
     })
 }
 
-// ── 媒体面那一族（端脑 ⇄ 叶区 的媒体通道）────────────────────────────────
+// ── 媒体面那一族（大脑 ⇄ 叶区 的媒体通道）────────────────────────────────
 //
-// ⚠️ **为什么媒体面的线形也归家族级**（2026-12-09，媒体面搬进端脑那一刀）
+// ⚠️ **为什么媒体面的线形也归家族级**（2026-12-09，媒体面搬进大脑那一刀）
 // ⇒ ⇒ 用户逐字：「webrtc服务在大脑中 大脑那边的webrtc客户端也在大脑中
-// ⇒ ⇒ 音频转发给颞叶 ……」⇒ ⇒ **端脑持 peer connection**，颞叶只做大脑那一侧
+// ⇒ ⇒ 音频转发给颞叶 ……」⇒ ⇒ **大脑持 peer connection**，颞叶只做大脑那一侧
 // ⇒ ⇒ ⇒ 两边之间要有一条**媒体通道** ⇒ ⇒ 那条通道的**线形**不许各写各的
-// ⇒ ⇒ ⇒ 端脑一份、颞叶一份 ⇒ ⇒ 形状迟早对不上 ⇒ ⇒ ⇒ 归这里。
+// ⇒ ⇒ ⇒ 大脑一份、颞叶一份 ⇒ ⇒ 形状迟早对不上 ⇒ ⇒ ⇒ 归这里。
 
-/// 媒体面 skill 名 —— 端脑让叶区**接上媒体通道**的那一腿。
+/// 媒体面 skill 名 —— 大脑让叶区**接上媒体通道**的那一腿。
 pub const MEDIA_SKILL: &str = "webrtc/media";
 
 /// 帧的种类：**音频**（裸 Opus 载荷）。
@@ -192,7 +192,7 @@ pub const FRAME_KIND_ACK: u8 = 3;
 /// 一帧最多多少字节 —— **离谱的帧长当协议错误**（不许拿它当内存炸弹）。
 pub const MAX_MEDIA_FRAME: usize = 1 << 20;
 
-/// 端脑让叶区**接上媒体通道**的那份请求 —— 同一个会话 id。
+/// 大脑让叶区**接上媒体通道**的那份请求 —— 同一个会话 id。
 pub fn webrtc_media_request(session_id: &str) -> Value {
     json!({
         "jsonrpc": "2.0",
@@ -291,7 +291,7 @@ mod media_tests {
         assert_eq!(frames[1], (FRAME_KIND_EVENT, b"{}".to_vec()));
     }
 
-    /// ⚠️ **请求的形状** —— 端脑与颞叶共用这一份 ⇒ ⇒ skill 名不许各写各的。
+    /// ⚠️ **请求的形状** —— 大脑与颞叶共用这一份 ⇒ ⇒ skill 名不许各写各的。
     #[test]
     fn the_media_request_names_the_family_skill() {
         let body = webrtc_media_request("session-media-1");
@@ -427,7 +427,7 @@ mod tests {
         );
     }
 
-    /// ⚠️ **承重**：颞叶说「候选加进了」⇒ ⇒ 端脑得能把这个事实**转述**给客户端。
+    /// ⚠️ **承重**：颞叶说「候选加进了」⇒ ⇒ 大脑得能把这个事实**转述**给客户端。
     #[test]
     fn the_ice_ack_is_read_from_the_lobe_payload() {
         let payload = json!({
@@ -472,7 +472,7 @@ mod tests {
         );
     }
 
-    /// ⚠️ **负控**：颞叶**没给回执**⇒ ⇒ `None`⇒ ⇒ 端脑据此**响声报错**。
+    /// ⚠️ **负控**：颞叶**没给回执**⇒ ⇒ `None`⇒ ⇒ 大脑据此**响声报错**。
     #[test]
     fn a_lobe_without_an_ack_is_not_an_ack() {
         assert_eq!(extract_ice_ack(&json!({})), None);
@@ -488,7 +488,7 @@ mod tests {
         );
     }
 
-    /// ⚠️ **负控**：一坨 JSON **不是** answer —— 端脑原来那句 `body.to_string()`
+    /// ⚠️ **负控**：一坨 JSON **不是** answer —— 大脑原来那句 `body.to_string()`
     /// ⇒ ⇒ 客户端拿它当 SDP ⇒ ⇒ 握不上 ⇒ ⇒ **失败长得像成功**。
     #[test]
     fn a_json_blob_is_not_an_answer() {

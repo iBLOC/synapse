@@ -88,7 +88,7 @@ impl LobeAppBuilder {
         );
         // ⚠️ **一次装齐** —— 以前是在循环里 `card.skills(vec![…])`，每一次都
         // **整份替换** ⇒ ⇒ 一个叶区注册**两个**技能时，卡上只剩 HashMap
-        // 遍历到的**最后一个**（顺序还不确定）⇒ ⇒ 端脑 `find_by_skill`
+        // 遍历到的**最后一个**（顺序还不确定）⇒ ⇒ 大脑 `find_by_skill`
         // 有一半概率找不到另一个（2026-12-01：枕叶加了
         // `image_understanding` 才暴露出来）。
         let skill_refs: Vec<_> = self
@@ -170,7 +170,7 @@ mod tests {
 
     /// ⚠️ **两个技能都要上卡**（2026-12-01）—— 以前循环里整份替换，
     /// 第二个技能会把第一个从卡上抹掉（HashMap 顺序 ⇒ 每次还不一样）
-    /// ⇒ ⇒ 端脑按技能找叶区时**有一半概率找不到**。
+    /// ⇒ ⇒ 大脑按技能找叶区时**有一半概率找不到**。
     #[test]
     fn every_registered_skill_reaches_the_agent_card() {
         let app = LobeApp::builder()

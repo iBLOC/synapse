@@ -13,7 +13,7 @@
 //! themselves and reuse [`list_models`] unchanged.
 //!
 //! This module is intentionally free of UI concerns: it is the reusable
-//! substrate the 端脑 (encephalon) `ProviderManager` layer builds on.
+//! substrate the 大脑 (encephalon) `ProviderManager` layer builds on.
 
 use serde::{Deserialize, Serialize};
 
@@ -511,7 +511,7 @@ pub struct ModelSummary {
     /// 猜的」在界面上长得一样 ⇒ ⇒ 猜错了没人发现（本仓「失败长得像成功」
     /// 纪律在**分类**上的落点）。用户据此判断哪条需要自己在模型管理页改。
     ///
-    /// ⚠️ **只有端脑的读面会填**（它算五档判据）⇒ ⇒ 目录/解析路径留 `None`。
+    /// ⚠️ **只有大脑的读面会填**（它算五档判据）⇒ ⇒ 目录/解析路径留 `None`。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub capability_source: Option<String>,
     /// ⚠️ **输入模态**（`text` / `image` / `audio` / `video` / `pdf`）——
@@ -681,7 +681,7 @@ struct RawModalities {
     input: Option<Vec<String>>,
 }
 
-/// 这条模型**上游说的**输入模态（原值，三种形状都认 —— 口径与端脑写面
+/// 这条模型**上游说的**输入模态（原值，三种形状都认 —— 口径与大脑写面
 /// **同一套**，见 `input_modalities::pick_upstream_modalities`）。
 fn upstream_modalities(m: &RawModel) -> Vec<String> {
     super::input_modalities::pick_upstream_modalities(
@@ -701,7 +701,7 @@ fn upstream_modalities(m: &RawModel) -> Vec<String> {
 ///
 /// ⚠ **上游真值优先**（2026-11-16）：上游说了就照抄 ⇒ ⇒ 来源标
 /// `upstream`；上游没说 ⇒ ⇒ 走出厂清单（来源 `catalog`）；都没有 ⇒ ⇒
-/// **留空**（**不许**填兜底 `text` —— 那是**端脑读面**三档判据的第三档，
+/// **留空**（**不许**填兜底 `text` —— 那是**大脑读面**三档判据的第三档，
 /// 目录层不许替它做 ⇒ ⇒ 否则来源标签会说谎）。
 ///
 /// ⚠ 归一（`file` ⇒ `pdf`）在**这里**做 ⇒ ⇒ 词表是封闭的 5 档 ⇒ ⇒
@@ -763,7 +763,7 @@ pub fn parse_openai_models(body: &str) -> Result<Vec<ModelSummary>, ModelListErr
                 created_at: m.created,
                 capability: capability.map(str::to_string),
                 available: None,
-                // 目录解析路径不判来源（端脑读面才判五档）。
+                // 目录解析路径不判来源（大脑读面才判五档）。
                 capability_source: None,
                 input_modalities: modalities,
                 input_modalities_source: modality_source,
@@ -802,7 +802,7 @@ pub fn parse_claude_models(body: &str) -> Result<Vec<ModelSummary>, ModelListErr
                 created_at: None,
                 capability: capability.map(str::to_string),
                 available: None,
-                // 目录解析路径不判来源（端脑读面才判五档）。
+                // 目录解析路径不判来源（大脑读面才判五档）。
                 capability_source: None,
                 input_modalities: modalities,
                 input_modalities_source: modality_source,
@@ -824,7 +824,7 @@ fn last_segment(id: &str) -> String {
 /// （＝ 不知道 ⇒ 客户端按通用模型处理）。宁缺勿错：把聊天模型误标成
 /// 生成模型 ⇒ 界面与下游按生成模型用它 ⇒ 必错。
 ///
-/// 词汇表与端脑内置条目（neuron 目录）同一族：
+/// 词汇表与大脑内置条目（neuron 目录）同一族：
 /// `asr` / `tts` / `embedding` / `rerank` / `image_gen` / `video_gen`。
 /// ⚠️ rerank 必须先于 embedding 判 —— `BAAI/bge-reranker-v2-m3` 两个族缀都有。
 pub fn infer_capability(id: &str) -> Option<&'static str> {
@@ -884,7 +884,7 @@ pub fn infer_capability(id: &str) -> Option<&'static str> {
     }
     // ⚠️ **MiniMax 的视频族**（2026-11-15）：`MiniMax-Hailuo-2.3` /
     // `MiniMax-Hailuo-02` 是**视频**模型 ⇒ ⇒ 与 `seedance` / `kling`
-    // 同归 `video_gen`（2026-11-16 起端脑有第 10 档 `video_gen` ⇒ ⇒ **不再**折成 `image_gen`）。
+    // 同归 `video_gen`（2026-11-16 起大脑有第 10 档 `video_gen` ⇒ ⇒ **不再**折成 `image_gen`）。
     if has("video-01") || has("seedance") || has("kling") || has("hailuo") {
         return Some("video_gen");
     }
@@ -1179,7 +1179,7 @@ mod tests {
         assert_eq!(infer_capability("speech-2.8-hd"), Some("tts"));
         assert_eq!(infer_capability("speech-02-turbo"), Some("tts"));
         assert_eq!(infer_capability("asr-1.0"), Some("asr"));
-        // 视频族：与 seedance/kling 同归 video_gen（端脑 2026-11-16 起有
+        // 视频族：与 seedance/kling 同归 video_gen（大脑 2026-11-16 起有
         // 第 10 档 `video_gen` ⇒ ⇒ 不再归一成 image_gen）。
         assert_eq!(infer_capability("MiniMax-Hailuo-2.3"), Some("video_gen"));
         // 负控：对话族不许被 speech-/hailuo- 误吃。

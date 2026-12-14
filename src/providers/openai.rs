@@ -62,7 +62,7 @@ impl OpenAIProvider {
     /// **指定向量模型**（`/v1/embeddings` 请求体里那个 `model` 字段）。
     ///
     /// ⚠️ 这一格是「**用哪枚向量模型**」这件事**唯一的落点** ⇒ ⇒
-    /// 端脑把「界面上选的那枚」递进来，海马体那边**真的用那一枚**算向量。
+    /// 大脑把「界面上选的那枚」递进来，海马体那边**真的用那一枚**算向量。
     pub fn with_embedding_model(mut self, model: impl Into<String>) -> Self {
         let model = model.into();
         if !model.trim().is_empty() {

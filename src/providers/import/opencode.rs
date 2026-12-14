@@ -9,7 +9,7 @@
 //! provider.<id>.options.baseURL。
 //!
 //! ⚠️ 实测本机那份 opencode.json **没有** provider 段 ⇒ ⇒ base_url 常常缺
-//! ⇒ ⇒ 导入时允许 base_url = None（调用方可以拿端脑的预设目录补）。
+//! ⇒ ⇒ 导入时允许 base_url = None（调用方可以拿大脑的预设目录补）。
 //!
 //! ⚠️ **type 不是 api 的条目必须跳过** —— oauth 条目里没有 api key，
 //! 它是 refresh / access 令牌 ⇒ ⇒ 当成 api key 导入就是错的。

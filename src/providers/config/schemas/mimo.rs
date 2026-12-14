@@ -3,9 +3,9 @@ use crate::providers::config::schema::*;
 pub fn mimo_schema() -> ProviderSchema {
     // ⚠️ **这个 id 是「runtime provider type」，不是预设 id**（2026-11-15）：
     // 预设 id 是 `xiaomi-mimo`（provider store 的条目 id —— 桌面/移动端
-    // 用它建条目）⇒ ⇒ 而这里是 `mimo`（synapse schema ＋ 端脑
+    // 用它建条目）⇒ ⇒ 而这里是 `mimo`（synapse schema ＋ 大脑
     // `llm_configure` 的 runtime type 命名空间，与 `MIMO_API_KEY` 同名族）
-    // ⇒ ⇒ **两套命名空间故意不同** ⇒ ⇒ 跨命名空间改 id 会打断端脑那一侧。
+    // ⇒ ⇒ **两套命名空间故意不同** ⇒ ⇒ 跨命名空间改 id 会打断大脑那一侧。
     ProviderSchema::new("mimo", "Xiaomi Mimo", "Xiaomi Mimo AI model")
         .with_icon("mimo")
         .with_field(

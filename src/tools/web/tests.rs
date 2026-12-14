@@ -236,7 +236,7 @@ async fn the_mcp_server_exposes_our_own_names() {
     assert_eq!(names.len(), 3, "actual: {names:?}");
     assert!(names.iter().all(|n| n.starts_with("web_")), "actual: {names:?}");
     // 引擎那 38 个 `browser_*` 名字**一个都不许露出来**
-    // ⇒ ⇒ 端脑那边裸名不会撞 Playwright MCP。
+    // ⇒ ⇒ 大脑那边裸名不会撞 Playwright MCP。
     assert!(
         !names.iter().any(|n| n.contains("browser")),
         "engine tool names leaked: {names:?}"

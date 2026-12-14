@@ -211,7 +211,7 @@ pub mod audio;
 pub mod azure;
 pub mod config;
 // ⚠️ **外部工具的模型配置**（opencode / Claude Code / Codex）——
-// 读它们的盘、也写回它们的盘 ⇒ ⇒ 桌面端与端脑共用同一段代码。
+// 读它们的盘、也写回它们的盘 ⇒ ⇒ 桌面端与大脑共用同一段代码。
 pub mod import;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod mimo;
@@ -241,7 +241,7 @@ pub mod input_modalities;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod model_class;
 /// **出厂「模型 → 内置音色」清单** —— 每一枚 id 都有探针出处（2026-11-21）。
-/// 端脑的 capability-catalog 用它给界面填音色下拉的候选。
+/// 大脑的 capability-catalog 用它给界面填音色下拉的候选。
 #[cfg(not(target_arch = "wasm32"))]
 pub mod voices;
 

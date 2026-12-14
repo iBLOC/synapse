@@ -2,7 +2,7 @@
 //!
 //! ## Overview
 //!
-//! Telencephalon (端脑) hosts agents in WASM sandboxes. WASM agents need to:
+//! Telencephalon (端脑仓) hosts agents in WASM sandboxes. WASM agents need to:
 //! - Call LLMs (Neuron / OpenAI / Anthropic)
 //! - Make A2A protocol calls
 //!
