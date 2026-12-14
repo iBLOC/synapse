@@ -6,7 +6,7 @@
 //! 能力标注 ⇒ 拉回来的模型能力全空 ⇒ 分档默认卡按词分桶时它们哪儿都进不去
 //! ⇒ ⇒ 「获取了模型却没法按类选默认」。
 //!
-//! 端脑侧的判据链是**五档**（见 `telencephalon/src/api/providers.rs` 的
+//! 端脑仓侧的判据链是**五档**（见 `telencephalon/src/api/providers.rs` 的
 //! `effective_capability`）：
 //! ```text
 //! 用户覆盖 → 上游标注(非空) → 【本清单】 → 族缀推断 → llm
@@ -31,14 +31,14 @@
 //!
 //! ## ⚠️ 词表边界
 //!
-//! 端脑 `Capability` **10 档**（2026-11-16 给端脑立了第 10 档）：`llm` / `asr` /
+//! 大脑 `Capability` **10 档**（2026-11-16 给大脑立了第 10 档）：`llm` / `asr` /
 //! `tts` / `vad` / `rerank` / `embedding` / `vision` / `forecast` /
 //! `image_gen` / **`video_gen`**。仍然**没有 `ocr`** ⇒ ⇒ 识别族（`ppocr`）
 //! **不登记**（留给推断/兜底，欠一条 ocr 词）。
 //!
-//! ⚠️ **视频族此前被折进 `image_gen`**（端脑那时只有 9 档）⇒ ⇒ 2026-11-16
-//! 端脑立了第 10 档 ⇒ ⇒ 本表把视频族**改回** `video_gen` ⇒ ⇒ 视频模型
-//! **不再**混进出图桶（端脑读面 `normalize_word` 同步改）。
+//! ⚠️ **视频族此前被折进 `image_gen`**（大脑那时只有 9 档）⇒ ⇒ 2026-11-16
+//! 大脑立了第 10 档 ⇒ ⇒ 本表把视频族**改回** `video_gen` ⇒ ⇒ 视频模型
+//! **不再**混进出图桶（大脑读面 `normalize_word` 同步改）。
 //!
 //! ## 匹配语义（⚠️ 为什么是「包含」而不是「前缀」）
 //!
@@ -64,7 +64,7 @@ use super::glob::matches;
 pub struct ModelCapabilityRule {
     /// 小写模式（`*` = 任意串）。
     pub pattern: &'static str,
-    /// 端脑词表里的能力词（`Capability::ALL` 同一族拼法）。
+    /// 大脑词表里的能力词（`Capability::ALL` 同一族拼法）。
     pub capability: &'static str,
     /// ⚠️ **精确 id**（2026-11-16）—— `pattern` **逐字**等于模型 id 时才算命中
     /// ⇒ ⇒ 用来把「同族不同物」分开：`MiniMax-H3`（**视频**）与
@@ -98,13 +98,13 @@ pub static RULES: &[ModelCapabilityRule] = &[
     rule("*h3-image*", "image_gen"),
     rule("*seedream*", "image_gen"),
     rule("*cogview*", "image_gen"),
-    rule("*seedance*", "video_gen"), // 视频族（2026-11-16 起端脑有第 10 档 video_gen）
+    rule("*seedance*", "video_gen"), // 视频族（2026-11-16 起大脑有第 10 档 video_gen）
     rule("*imagen*", "image_gen"),
     rule("*dall-e*", "image_gen"),
     rule("*kolors*", "image_gen"),
     rule("*kling*", "video_gen"),
-    // ⚠️ **MiniMax 视频族**（`MiniMax-Hailuo-*`）—— 端脑有 video 档（2026-11-16）
-    // ⇒ ⇒ 与 seedance/kling 同归 video_gen（2026-11-16 起端脑有第 10 档）。
+    // ⚠️ **MiniMax 视频族**（`MiniMax-Hailuo-*`）—— 大脑有 video 档（2026-11-16）
+    // ⇒ ⇒ 与 seedance/kling 同归 video_gen（2026-11-16 起大脑有第 10 档）。
     //
     // ⚠️ **模式必须比 `*minimax*`（9 字）长** —— 规则按**长度降序**求值
     // ⇒ ⇒ `*hailuo*`（8 字）会被 `*minimax*` 先吃掉 ⇒ ⇒ 落 llm ✗
@@ -243,16 +243,16 @@ pub fn catalog_capability(model_id: &str) -> Option<&'static str> {
         .map(|r| r.capability)
 }
 
-/// 两层合并：**出厂清单 → 族缀推断**（端脑那条链的前两档）。
+/// 两层合并：**出厂清单 → 族缀推断**（大脑那条链的前两档）。
 ///
-/// ⚠️ 端脑的判据链是「用户覆盖 → 上游标注 → **出厂清单** → **族缀推断**
+/// ⚠️ 大脑的判据链是「用户覆盖 → 上游标注 → **出厂清单** → **族缀推断**
 /// → 兜底 `llm`」（`telencephalon/src/api/providers.rs` 的
 /// `effective_capabilities_for`）⇒ ⇒ 本函数把中间那两档**收在一处**
 /// ⇒ ⇒ 两张表再也不会各说各话（2026-11-15 之前它们对 `asr-1.0` 就各说
 /// 各话：清单层落空、推断层说 asr）。
 ///
-/// ⚠️ 兜底 `llm` **留在端脑**（2026-11-16：词表归一 `video_gen` → `image_gen` 这一格**已撤** —— 端脑立了第 10 档 `video_gen` ⇒ ⇒ 视频族原样上去，不再被折成出图）
-/// ⇒ ⇒ 那是端脑那条链的事，不是「认出这条是什么模型」的事。
+/// ⚠️ 兜底 `llm` **留在大脑**（2026-11-16：词表归一 `video_gen` → `image_gen` 这一格**已撤** —— 大脑立了第 10 档 `video_gen` ⇒ ⇒ 视频族原样上去，不再被折成出图）
+/// ⇒ ⇒ 那是大脑那条链的事，不是「认出这条是什么模型」的事。
 pub fn effective_capability(model_id: &str) -> Option<&'static str> {
     catalog_capability(model_id).or_else(|| crate::providers::catalog::infer_capability(model_id))
 }
@@ -317,7 +317,7 @@ mod tests {
         assert_eq!(catalog_capability("MiniMax-M3"), Some("llm"));
     }
 
-    /// ⚠️ **MiniMax 视频族现在有自己的档了**（2026-11-16）—— 端脑词表加了
+    /// ⚠️ **MiniMax 视频族现在有自己的档了**（2026-11-16）—— 大脑词表加了
     /// 第 10 档 `video_gen` ⇒ ⇒ 视频族**不再折进** `image_gen`。
     ///
     /// ⚠️ 为什么要拆：视频端点是**任务式三步**（创建 → 轮询 → 取文件），
@@ -333,7 +333,7 @@ mod tests {
         assert_eq!(catalog_capability("MiniMax-H3-Image"), Some("image_gen"));
     }
 
-    /// ⚠️ **两层口径必须一致**（2026-11-15）：端脑的判据链是
+    /// ⚠️ **两层口径必须一致**（2026-11-15）：大脑的判据链是
     /// 「出厂清单 → 族缀推断 → 兜底 llm」⇒ ⇒ **这条链的最终答案**才是
     /// 用户在分档卡里看到的档 ⇒ ⇒ 钉这条链，别只钉某一层。
     ///
@@ -376,7 +376,7 @@ mod tests {
     /// `mimo-v2.5-asr`（识别）、`mimo-v2.5-tts` /
     /// `mimo-v2.5-tts-voiceclone` / `mimo-v2.5-tts-voicedesign`（合成）。
     ///
-    /// ⚠️ **清单层（`catalog_capability`）也得认** —— 端脑那条链是
+    /// ⚠️ **清单层（`catalog_capability`）也得认** —— 大脑那条链是
     /// 「清单 → 推断 → 兜底 llm」⇒ ⇒ 清单层落空 ⇒ ⇒ 界面显示的「来源」
     /// 变成兜底推断 ⇒ ⇒ 用户看到的是「能力由系统猜的」而不是「官方目录
     /// 就这么标的」。
@@ -445,7 +445,7 @@ mod tests {
 
     #[test]
     fn every_word_is_in_the_brain_vocabulary() {
-        // ⚠️ 10 档词表（端脑 `Capability`，2026-11-16 加了 `video_gen`）。写错一个词 ⇒ 端脑校验会拒，
+        // ⚠️ 10 档词表（大脑 `Capability`，2026-11-16 加了 `video_gen`）。写错一个词 ⇒ 大脑校验会拒，
         // 而清单是静态的 ⇒ 只在运行期才炸 ⇒ 这里先钉住。
         const VOCAB: &[&str] = &[
             "llm",
@@ -469,7 +469,7 @@ mod tests {
         }
     }
 
-    /// ⚠️ **视频族独立成档**（2026-11-16）—— 端脑立了第 10 档 `video_gen`
+    /// ⚠️ **视频族独立成档**（2026-11-16）—— 大脑立了第 10 档 `video_gen`
     /// ⇒ ⇒ 视频模型**不再**混进出图桶。
     #[test]
     fn the_video_family_lands_on_video_gen_not_image_gen() {

@@ -111,7 +111,7 @@ impl WasmRuntime {
     /// Run a module that may call out via the `env.http_request` host
     /// capability (guarded + budgeted — see [`super::host_http`]). The caller
     /// owns the transport and must ensure it can block safely on the calling
-    /// thread (the 端脑 `call_wasm` runs this off the async runtime).
+    /// thread (the 大脑 `call_wasm` runs this off the async runtime).
     pub fn execute_with_http(
         &self,
         module: &Module,

@@ -113,14 +113,14 @@ fn request_metadata(body: &Value, message: Option<&Value>) -> Map<String, Value>
 /// **这个请求要跑哪个技能** —— 与 [`parse_send_request`] **同一份**判定。
 ///
 /// ⚠️ **为什么把定义留在这一侧**（2026-11-26 取证）：
-/// 端脑网关原来**自己抄了一份**「skill 住在哪」的查找
+/// 大脑网关原来**自己抄了一份**「skill 住在哪」的查找
 /// （`message.metadata`／`metadata`／`params.metadata`）
-/// ⇒ ⇒ 两份查找口径**不一样**：端脑那份**不认**
+/// ⇒ ⇒ 两份查找口径**不一样**：大脑那份**不认**
 /// `params.message.metadata.skill`（JSON-RPC 信封里最自然的那一格）
 /// 也不认扁平 v0.1 的顶层 `skill`
-/// ⇒ ⇒ 同一个请求**端脑说 4001、颞叶说能跑**
+/// ⇒ ⇒ 同一个请求**大脑说 4001、颞叶说能跑**
 /// ⇒ ⇒ 「不许各说各话」——**定义只在对面这一侧存在一次**，
-/// 端脑网关直接调它 ⇒ ⇒ **路由的 skill ＝ 对面执行的 skill**。
+/// 大脑网关直接调它 ⇒ ⇒ **路由的 skill ＝ 对面执行的 skill**。
 ///
 /// 查找序（与 [`request_metadata`] 的合并序一致）：
 ///   1. 合并后的 metadata 里的 `skill`
@@ -140,7 +140,7 @@ pub fn extract_skill(body: &Value) -> Option<String> {
 ///
 /// ⚠️ **认每一格**：顶层 `metadata` ／ `params.metadata` ／ 消息自己的
 ///   `metadata` ／ `metadata.name` 里打包的那份 ⇒ ⇒ 少认一格 ⇒ ⇒
-///   对面说「没有上限」、端脑说「有」⇒ ⇒ 那是**两份口径**。
+///   对面说「没有上限」、大脑说「有」⇒ ⇒ 那是**两份口径**。
 pub fn extract_max_tokens(body: &Value) -> Option<u32> {
     let message = request_message(body);
     let metadata = request_metadata(body, message);
@@ -159,7 +159,7 @@ pub fn parse_send_request(body: &Value) -> Result<SendRequest, SendError> {
         message: "skill not in request (looked in metadata.skill and skill)".to_string(),
     })?;
 
-    // ⚠️ **显式 id 单独留一份** —— `params.id` 在**端脑那条线**上就是**会话 id**
+    // ⚠️ **显式 id 单独留一份** —— `params.id` 在**大脑那条线**上就是**会话 id**
     // ⇒ ⇒ 多设备（手机／ESP32／电脑）接**同一个会话** ⇒ ⇒ 颞叶要按它分组
     // ⇒ ⇒ ⇒ 所以得**透传**到 skill 的上下文里（见下面 `session_id`）。
     let explicit_id = body
@@ -184,14 +184,14 @@ pub fn parse_send_request(body: &Value) -> Result<SendRequest, SendError> {
                 obj.insert("user_id".to_string(), Value::String(user_id.to_string()));
             }
         }
-        // ⚠️ **会话 id 透传**（2026-12-08，标准 WebRTC 那一刀）—— 端脑把
+        // ⚠️ **会话 id 透传**（2026-12-08，标准 WebRTC 那一刀）—— 大脑把
         // ⇒ ⇒ `params.id` 设成会话 id ⇒ ⇒ 多设备接**同一个会话**时，颞叶
         // ⇒ ⇒ 必须按它分组 ⇒ ⇒ 所以把同一个 id 放进上下文。
         if let Some(sid) = explicit_id.as_ref() {
             obj.insert("session_id".to_string(), Value::String(sid.clone()));
         }
     }
-    // ⚠️ **机器对机器的 A2A 调用没有 user_id** —— 端脑把客户端的 offer 转发
+    // ⚠️ **机器对机器的 A2A 调用没有 user_id** —— 大脑把客户端的 offer 转发
     // ⇒ ⇒ 给叶区时**不带** user_id ⇒ ⇒ 原来**直接 4002 拒掉** ⇒ ⇒ 那条
     // ⇒ ⇒ 路**从来没通过** ⇒ ⇒ 这里用**会话 id**（`params.id`）当身份。
     if ctx.get("user_id").and_then(|v| v.as_str()).is_none() {
@@ -263,8 +263,8 @@ async fn handle_send(skills: Arc<StatelessSkillRouter>, body: Value) -> Value {
                             }
                         },
                         // ⚠️ **标准 A2A 形状**（2026-12-08，标准 WebRTC 那一刀）
-                        // ⇒ ⇒ 产物放在 `artifacts[].parts[]` ⇒ ⇒ 端脑那半边读
-                        // ⇒ ⇒ `result.artifacts[0].parts[0].text` ⇒ ⇒ **端脑
+                        // ⇒ ⇒ 产物放在 `artifacts[].parts[]` ⇒ ⇒ 大脑那半边读
+                        // ⇒ ⇒ `result.artifacts[0].parts[0].text` ⇒ ⇒ **大脑
                         // ⇒ ⇒ 一行都不用改**就能取到 answer（SDP 原文）。
                         "artifacts": [{
                             "parts": [{"type": "text", "text": payload_text(&out.payload)}]
@@ -302,9 +302,9 @@ pub fn build_a2a_router(
             }
         }))
         .route("/a2a/tasks/send", send.clone())
-        // ⚠️ **端脑打的是 `/api/a2a/tasks/send`**（`webrtc_route.rs` 的
+        // ⚠️ **大脑打的是 `/api/a2a/tasks/send`**（`webrtc_route.rs` 的
         // ⇒ ⇒ `forward_offer_to_lobe`）⇒ ⇒ 原来**没有这条路由** ⇒ ⇒ 404
-        // ⇒ ⇒ ⇒ 这里补上（**只加路由**）⇒ ⇒ 端脑不用改。
+        // ⇒ ⇒ ⇒ 这里补上（**只加路由**）⇒ ⇒ 大脑不用改。
         .route("/api/a2a/tasks/send", send.clone())
         .route("/api/a2a", send.clone())
         .route("/", send)
@@ -318,9 +318,9 @@ mod tests {
 
     /// ⚠️ **「skill 住在哪」认全每一格**（2026-11-26）。
     ///
-    /// 端脑原来那份查找**只认三格** ⇒ ⇒ JSON-RPC 信封里
+    /// 大脑原来那份查找**只认三格** ⇒ ⇒ JSON-RPC 信封里
     /// 「消息自己的 metadata」那一格与扁平 v0.1 的顶层 `skill`
-    /// 在端脑这边**找不到** ⇒ ⇒ 端脑 4001、颞叶能跑。
+    /// 在大脑这边**找不到** ⇒ ⇒ 大脑 4001、颞叶能跑。
     #[test]
     fn the_skill_is_found_in_every_shape_the_entry_point_accepts() {
         let cases: Vec<(serde_json::Value, &str)> = vec![
@@ -351,7 +351,7 @@ mod tests {
                 "in_params_metadata",
             ),
             // ❹ JSON-RPC 信封里**消息自己的 metadata**（最自然的那一格，
-            //    而端脑原来那份查找**不认**它）
+            //    而大脑原来那份查找**不认**它）
             (
                 serde_json::json!({
                     "jsonrpc": "2.0", "method": "tasks/send",
@@ -361,7 +361,7 @@ mod tests {
                 }),
                 "in_params_message",
             ),
-            // ❺ 扁平 v0.1 的顶层 skill（颞叶入口认它，端脑原来不认）
+            // ❺ 扁平 v0.1 的顶层 skill（颞叶入口认它，大脑原来不认）
             (
                 serde_json::json!({
                     "skill": "at_top",
@@ -467,7 +467,7 @@ mod tests {
                 }),
                 128,
             ),
-            // ❹ `metadata.name` 里**打包**的那份（端脑过线时用的通道）。
+            // ❹ `metadata.name` 里**打包**的那份（大脑过线时用的通道）。
             (
                 serde_json::json!({
                     "message": {
@@ -501,7 +501,7 @@ mod tests {
     }
 
     /// ⚠️ **会话 id 必须透传到 skill 的上下文**（2026-12-08，标准 WebRTC 那一刀）
-    /// ⇒ ⇒ 端脑把 `params.id` 设成会话 id ⇒ ⇒ 多设备（手机／ESP32／电脑）接
+    /// ⇒ ⇒ 大脑把 `params.id` 设成会话 id ⇒ ⇒ 多设备（手机／ESP32／电脑）接
     /// ⇒ ⇒ **同一个会话** ⇒ ⇒ 颞叶要按它分组 ⇒ ⇒ 所以这格得**认**。
     #[test]
     fn the_session_id_reaches_the_skill_context() {
@@ -532,9 +532,9 @@ mod tests {
         );
     }
 
-    /// ⚠️ **回包必须带标准 artifacts 形状**（2026-12-08）—— 端脑从
+    /// ⚠️ **回包必须带标准 artifacts 形状**（2026-12-08）—— 大脑从
     /// ⇒ ⇒ `result.artifacts[0].parts[0].text` 取 answer（SDP 原文）
-    /// ⇒ ⇒ 没有这一格 ⇒ ⇒ 端脑会把**整个 JSON** 当 answer ⇒ ⇒ 客户端握不上。
+    /// ⇒ ⇒ 没有这一格 ⇒ ⇒ 大脑会把**整个 JSON** 当 answer ⇒ ⇒ 客户端握不上。
     #[tokio::test]
     async fn the_jsonrpc_result_carries_the_standard_artifacts_shape() {
         struct Echo;
@@ -589,7 +589,7 @@ mod tests {
         assert_eq!(text, "v=0\r\nanswer");
     }
 
-    /// ⚠️ **端到端一枪**（2026-12-09）：端脑**逐字**发的那份请求 ⇒ ⇒ 到叶区
+    /// ⚠️ **端到端一枪**（2026-12-09）：大脑**逐字**发的那份请求 ⇒ ⇒ 到叶区
     /// 这一侧 ⇒ ⇒ 答出**真 answer**（标准 artifacts 形状）⇒ ⇒ 而**会话 id 在
     /// 上下文里** ⇒ ⇒ 多设备同场靠它分组。
     #[tokio::test]
@@ -622,7 +622,7 @@ mod tests {
         let mut skills = crate::lobe::StatelessSkillRouter::new();
         skills.register(std::sync::Arc::new(Echo { seen: seen.clone() }));
 
-        // ⚠️ **端脑逐字的那一份** —— 端脑调家族级这一份 ⇒ ⇒ 形状不会各写各的。
+        // ⚠️ **大脑逐字的那一份** —— 大脑调家族级这一份 ⇒ ⇒ 形状不会各写各的。
         let body = crate::a2a::webrtc::webrtc_offer_request("session-abc", "v=0-offer");
 
         let out = handle_send(std::sync::Arc::new(skills), body).await;

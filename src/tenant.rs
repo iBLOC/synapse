@@ -1,11 +1,11 @@
-//! **海马体租户 id 的派生** —— 共享层**一处实现**（杏仁核与端脑都走它）。
+//! **海马体租户 id 的派生** —— 共享层**一处实现**（杏仁核与大脑都走它）。
 //!
 //! ## 为什么需要它
 //!
 //! 海马体是**多租户**记忆服务 ⇒ ⇒ 「这条记忆属于谁」由 `tenantId` 决定
-//! ⇒ ⇒ 而端脑现在会把「这一轮是谁」（principal）一路递下来
+//! ⇒ ⇒ 而大脑现在会把「这一轮是谁」（principal）一路递下来
 //! ⇒ ⇒ 叶区要把它**变成租户** ⇒ ⇒ **派生规则必须只有一处**
-//! （杏仁核一份、端脑一份 ⇒ ⇒ 迟早漂 ⇒ ⇒ 漂了就是「读到别人的记忆」）。
+//! （杏仁核一份、大脑一份 ⇒ ⇒ 迟早漂 ⇒ ⇒ 漂了就是「读到别人的记忆」）。
 //!
 //! ## 租户 id 的硬约束
 //!
@@ -13,7 +13,7 @@
 //!
 //! - 非空；
 //! - ≤ **64** 字符；
-//! - 只允许 `[A-Za-z0-9._-]` ⇒ ⇒ **`:` 不行** ⇒ ⇒ 端脑的
+//! - 只允许 `[A-Za-z0-9._-]` ⇒ ⇒ **`:` 不行** ⇒ ⇒ 大脑的
 //!   `principal:alice` **不能**原样当租户 ⇒ ⇒ 必须 slug 化。
 //!
 //! ⚠️ 本模块把那条规则**抄了一份**（共享层不能依赖 hippocampus-server）
@@ -84,7 +84,7 @@ fn fit(base: &str, who: &str) -> String {
 ///
 /// - `base` —— 部署的基名（杏仁核的 `AMYGDALA_TENANT`，默认 `default`）
 ///   ⇒ ⇒ 它把不同部署分开；
-/// - `principal` —— 谁（端脑递下来的 principal / 账号）⇒ ⇒ 它把不同的人分开；
+/// - `principal` —— 谁（大脑递下来的 principal / 账号）⇒ ⇒ 它把不同的人分开；
 ///   **空 ⇒ 没人指名 ⇒ ⇒ 落回基名**（与「没人就不带这个键」同一条规矩）。
 ///
 /// ⚠️ 派生出来的 id **永远**满足 `is_valid_tenant` ⇒ ⇒ 不会在海马体那边被拒。
@@ -136,13 +136,13 @@ mod tests {
     #[test]
     fn the_persona_part_survives_the_slug() {
         assert_eq!(tenant_id("default", "alice"), "default.alice");
-        // ⚠️ 端脑的 principal 形如 `principal:alice` ⇒ ⇒ 冒号不在允许集里
+        // ⚠️ 大脑的 principal 形如 `principal:alice` ⇒ ⇒ 冒号不在允许集里
         assert_eq!(tenant_id("default", "principal:alice"), "default.principal-alice");
     }
 
     #[test]
     fn the_endbrains_own_principal_shape_survives_intact() {
-        // ⚠️ **端脑每天都在递的那个形状** —— `security/identity.rs` 的
+        // ⚠️ **大脑每天都在递的那个形状** —— `security/identity.rs` 的
         // `derive_principal_id` ⇒ `principal:<32 hex>` ⇒ ⇒ **带冒号**
         // ⇒ ⇒ 不是合法海马体租户 ⇒ ⇒ 必须 slug ⇒ ⇒ 而且拼上基名后仍要 ≤ 64。
         let principal = format!("principal:{}", "0".repeat(32));

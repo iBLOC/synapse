@@ -11,7 +11,7 @@
 //! via [`HttpTransport`]. That keeps synapse free of `reqwest::blocking` (and
 //! free of the tokio "runtime inside a runtime" panic that a nested executor
 //! would cause on a worker thread) — the host that runs the module (e.g. the
-//! 端脑 `call_wasm`, which is already off the async runtime) supplies a
+//! 大脑 `call_wasm`, which is already off the async runtime) supplies a
 //! transport it can safely block on.
 //!
 //! # The gate (the whole point)

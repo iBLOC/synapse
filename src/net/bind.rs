@@ -236,7 +236,7 @@ fn is_wide_host(host: &str) -> bool {
 /// * **显式给了就用它**（原样 ⇒ scheme / 路径 / 端口由部署自己决定）；
 /// * 没给 ⇒ 把基地址**洗成可连接的**（宽绑定 ⇒ 回环）。
 ///
-/// ⚠️ 「显式原样」只在**叶区侧**成立 ⇒ ⇒ 端脑侧还会再洗一遍
+/// ⚠️ 「显式原样」只在**叶区侧**成立 ⇒ ⇒ 大脑侧还会再洗一遍
 /// （信任边界上只认**可连接**的地址）。
 pub fn public_url_for_base(base_url: &str, explicit: Option<&str>) -> String {
     if let Some(e) = explicit.map(str::trim).filter(|s| !s.is_empty()) {
