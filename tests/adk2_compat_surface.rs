@@ -34,8 +34,8 @@
 //!   `f5b678b`／`8e2baae`）⇒ ⇒ 本族判**线上的形状**（卡片形状／扩展协商／
 //!   终态语义）。
 //!
-//! ⚠️ **P1–P3（端脑 flow 改写／learner 迁移／客户端与 `/api/flows` 形状切换）**
-//!   **不在本仓**（那是端脑与客户端那一族）⇒ ⇒ 本族**不**假装它们完成。
+//! ⚠️ **P1–P3（大脑 flow 改写／learner 迁移／客户端与 `/api/flows` 形状切换）**
+//!   **不在本仓**（那是大脑与客户端那一族）⇒ ⇒ 本族**不**假装它们完成。
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};

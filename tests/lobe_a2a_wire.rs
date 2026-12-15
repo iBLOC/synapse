@@ -167,7 +167,7 @@ async fn the_flat_shape_still_answers_with_the_raw_payload() {
     assert_eq!(out["user_id"], json!("u-4"));
 }
 
-/// 卡片公布的是**基址** ⇒ ⇒ 基址也得能收 POST（否则注册了卡片、端脑
+/// 卡片公布的是**基址** ⇒ ⇒ 基址也得能收 POST（否则注册了卡片、大脑
 /// 一发就 404）。
 #[tokio::test]
 async fn the_base_url_of_the_card_also_answers() {
@@ -183,7 +183,7 @@ async fn the_base_url_of_the_card_also_answers() {
 }
 
 /// ⚠️ **「失败长得像成功」的那一格** —— 未知 skill 必须**报错**，
-/// 不许回一个空回执（那会让端脑以为「跑通了，什么都没发生」）。
+/// 不许回一个空回执（那会让大脑以为「跑通了，什么都没发生」）。
 #[tokio::test]
 async fn an_unknown_skill_is_reported_loudly() {
     let base = spawn_lobe().await;

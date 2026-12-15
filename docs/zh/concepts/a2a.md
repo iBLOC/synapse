@@ -265,7 +265,7 @@ Synapse 的客户端也读它。
 ⇒ ⇒ Synapse 按 URL 判定：`synapse::http_client::client_for` 对**回环对端
 绕过代理**，对**远端对端保留代理**（远端多半真需要它）⇒ ⇒ 而所有可能打到
 本机对端的产品路径都走这**同一个模块** —— A2A 客户端、`v1_compat` 客户端、
-端脑注册、服务注册、lobe 的 OpenAI 兼容 LLM 客户端、决策存储、SSE 传输。
+大脑注册、服务注册、lobe 的 OpenAI 兼容 LLM 客户端、决策存储、SSE 传输。
 ### ADK 那个专属扩展
 
 ADK 自带一个扩展：`https://google.github.io/adk-docs/a2a/a2a-extension/`。
