@@ -6,7 +6,7 @@ title: WASM Sandbox
 
 Synapse is designed to compile to both **native** and **WASM**
 targets, enabling deployment in sandboxed environments (e.g., the
-Telencephalon (端脑) runtime).
+Encephalon (大脑) runtime).
 
 ## Cross-Platform Transport
 
@@ -41,14 +41,14 @@ wasi = "0.14"
 pollster = "0.4"
 ```
 
-## Use Case: Telencephalon Runtime
+## Use Case: Encephalon Runtime
 
-Telencephalon (端脑, a sibling project) hosts Synapse-compiled agents in a
+Encephalon (大脑, a sibling project) hosts Synapse-compiled agents in a
 `wasmtime` sandbox:
 
 ```
 ┌─────────────────────────────────────┐
-│  Telencephalon Host                 │
+│  Encephalon Host                    │
 │   ├─ wasmtime runtime               │
 │   │   └─ Synapse agent (WASM)       │
 │   │        └─ WasiHttpClient        │
@@ -59,7 +59,7 @@ Telencephalon (端脑, a sibling project) hosts Synapse-compiled agents in a
 ```
 
 The WASM agent has no direct network access. All HTTP goes through
-the Telencephalon host's controlled `wasi::http` implementation.
+the Encephalon host's controlled `wasi::http` implementation.
 
 ## See Also
 

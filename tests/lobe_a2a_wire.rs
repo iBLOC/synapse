@@ -55,7 +55,7 @@ fn router() -> Router {
 
 /// The envelope the telencephalon really sends (2026-11-18 取证)：
 /// the metadata map is packed behind `metadata.name`.
-fn telencephalon_envelope() -> Value {
+fn brain_envelope() -> Value {
     json!({
         "jsonrpc": "2.0",
         "id": "rpc-1",
@@ -81,7 +81,7 @@ fn telencephalon_envelope() -> Value {
 /// 「missing field user_id」⇒ ⇒ 看着像**对面叶区坏了**。
 #[test]
 fn the_jsonrpc_envelope_is_understood() {
-    let req = parse_send_request(&telencephalon_envelope()).expect("the envelope must parse");
+    let req = parse_send_request(&brain_envelope()).expect("the envelope must parse");
     assert_eq!(req.skill, "echo");
     assert_eq!(req.task_id, "task-1");
     assert!(req.jsonrpc, "the envelope must be recognised as JSON-RPC");
@@ -137,7 +137,7 @@ async fn the_jsonrpc_envelope_reaches_the_skill_with_its_attachment() {
     let base = spawn_lobe().await;
     let resp = reqwest::Client::new()
         .post(format!("{base}/api/a2a"))
-        .json(&telencephalon_envelope())
+        .json(&brain_envelope())
         .send()
         .await
         .unwrap();

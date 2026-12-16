@@ -41,7 +41,7 @@
 > 其他框架没有的 / Things other frameworks don't have.
 
 - **A2A 协议 / A2A protocol** — 通过官方 SDK（`a2a-lf`／`a2a-server-lf`／`a2a-client-lf`）实现标准 A2A v1.0 (跨进程 agent 通信, JSON-RPC over SSE) / Cross-process agent communication via the official SDK.
-- **WASM 隔离 / WASM sandboxing** — `WasiHttpClient` 让 agent 在端脑（Telencephalon）WASM 沙箱中运行，HTTP 走 wasi::http（不依赖 native reqwest）/ Agents run inside a Telencephalon (端脑) WASM sandbox; HTTP goes through `wasi::http` (no native reqwest dependency).
+- **WASM 隔离 / WASM sandboxing** — `WasiHttpClient` 让 agent 在大脑（Encephalon）WASM 沙箱中运行，HTTP 走 wasi::http（不依赖 native reqwest）/ Agents run inside an Encephalon (大脑) WASM sandbox; HTTP goes through `wasi::http` (no native reqwest dependency).
 - **End-to-end streaming** — `AgentStreamEvent` 单总线, 贯穿 LLM provider → agent → multi-agent → A2A wire / Single bus from LLM provider through agent, multi-agent, and A2A wire.
 - **WASM agent ABI v1** — `synapse_abi_version=1` 稳定 ABI, 编译为 `wasm32-wasip2` 即可被任意 supervisor 加载 / Stable ABI; compile to `wasm32-wasip2` and any supervisor can load it.
 - **ADK 2.0 的图式协调 / graph coordination** — 协调不再是四个各自实现的「模式」⇒ ⇒ 一张图里用节点与显式路由表达：`RouterNode`（路由）／`AgentNode`（子 agent）／`JoinNode`（合并）／`HumanNode`（人机门）⇒ ⇒ 口径见 [ADK 2.0 兼容](docs/concepts/adk2.md).

@@ -646,7 +646,7 @@ mod tests {
         assert_eq!(
             ctx.get("session_id").and_then(|v| v.as_str()),
             Some("session-abc"),
-            "会话 id 必须进 skill 的上下文（端脑把 params.id 设成会话 id）"
+            "会话 id 必须进 skill 的上下文（大脑把 params.id 设成会话 id）"
         );
     }
 }

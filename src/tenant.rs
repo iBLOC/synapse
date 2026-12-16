@@ -148,7 +148,7 @@ mod tests {
         let principal = format!("principal:{}", "0".repeat(32));
         let t = tenant_id("default", &principal);
         assert_eq!(t, "default.principal-00000000000000000000000000000000");
-        assert!(is_valid_tenant(&t), "端脑自己的形状必须能落进海马体：{t}");
+        assert!(is_valid_tenant(&t), "大脑自己的形状必须能落进海马体：{t}");
         assert!(t.len() <= MAX_TENANT_LEN, "租户不能超长：{t}");
     }
 

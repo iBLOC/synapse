@@ -462,7 +462,7 @@ mod tests {
         for r in RULES {
             assert!(
                 VOCAB.contains(&r.capability),
-                "清单里的词 {:?} 不在端脑词表（{}）",
+                "清单里的词 {:?} 不在大脑词表（{}）",
                 r.capability,
                 r.pattern
             );

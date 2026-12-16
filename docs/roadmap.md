@@ -43,7 +43,7 @@ Planned future directions for Synapse.
 - [ ] Agent memory management (short-term + long-term)
 - [ ] Multi-modal support (vision, audio)
 - [ ] Distributed agent execution
-- [ ] Telencephalon (端脑) integration (deploy agents to Telencephalon)
+- [ ] Encephalon (大脑) integration (deploy agents to Encephalon)
 - [ ] Neuron LLM runtime integration
 
 ## Long Term

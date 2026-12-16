@@ -27,7 +27,7 @@ and WASM sandboxing.
 
 - **A2A protocol** — First-class cross-process agent communication
 - **ACP client** — Drive external coding agents (opencode, claude-code, codex) as normal Synapse streams
-- **WASM isolation** — Run agents in `wasi` sandboxes (Telencephalon runtime)
+- **WASM isolation** — Run agents in `wasi` sandboxes (Encephalon runtime)
 - **Graph coordination (ADK 2.0 runtime)** — coordination is one graph: `RouterNode` / `AgentNode` / `JoinNode` / `HumanNode`
 - **Type-safe Rust API** — No Python runtime overhead, async-native
 - **557 lib tests** — Comprehensive unit coverage (`cargo test --offline --lib`, 2026-12-09)
@@ -63,4 +63,4 @@ Use Synapse when you need:
 
 - **Synapse** (this project) — Agent development toolkit
 - **Neuron** — LLM serving runtime
-- **Telencephalon** (端脑) — Multi-agent execution runtime: agent registry, A2A gateway, WASM agent host
+- **Encephalon** (大脑) — Multi-agent execution runtime: agent registry, A2A gateway, WASM agent host

@@ -24,7 +24,7 @@ Synapse 的独特优势：
 
   - A2A 协议 —— 一等公民的跨进程 agent 通信
   - ACP 客户端 —— 把外部编码 agent（opencode、claude-code、codex）接成普通的 Synapse 流
-  - WASM 隔离 —— agent 跑在 `wasi` 沙箱里（端脑 Telencephalon runtime）
+  - WASM 隔离 —— agent 跑在 `wasi` 沙箱里（大脑 Encephalon runtime）
   - 图式协调（ADK 2.0 运行时）—— 协调用一张图表达：`RouterNode`／`AgentNode`／`JoinNode`／`HumanNode`
   - 类型安全的 Rust API —— 无 Python runtime 开销，原生异步
   - 557 个 lib 单测 —— 单元覆盖（`cargo test --offline --lib`，2026-12-09）
@@ -60,4 +60,4 @@ Synapse 的独特优势：
 
   - Synapse（本项目）—— agent 开发工具箱
   - Neuron —— LLM 推理服务 runtime
-  - 端脑 Telencephalon —— 多 agent 执行 runtime：agent 注册中心、A2A gateway、WASM agent 宿主
+  - 大脑 Encephalon —— 多 agent 执行 runtime：agent 注册中心、A2A gateway、WASM agent 宿主
