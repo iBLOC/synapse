@@ -269,8 +269,26 @@ impl A2AClient {
 ///
 /// ⚠⚠ A loopback peer must not go through the system proxy -- see
 /// [`crate::http_client`] for the whole story (and the measurement).
-fn peer_http_client(peer_url: &str) -> reqwest::Client {
-    crate::http_client::client_for(peer_url)
+fn peer_http_client(peer_url: &str) -> reqwest_a2a::Client {
+    // ⚠ **A2A SDK 那族钉的是 reqwest 0.13** ⇒ ⇒ 这一把必须是 0.13 的 client
+    // （本仓自己的 client 都已经是 0.12 了 ⇒ ⇒ 这里**只有这一处**）。
+    //
+    // ⚠⚠ **但不许它碰「平台证书校验器」**（2026-12-17）—— Android 上那个
+    // 校验器要宿主 App 带原生 AAR ＋ 初始化 ⇒ ⇒ 没有 ⇒ ⇒ 握手验证书那一步
+    // `.expect("Expect rustls-platform-verifier to be initialized")` **panic**
+    // ⇒ ⇒ 处理器在响应头之前崩 ⇒ ⇒ 客户端只看到「连接被掐断」。
+    // ⇒ ⇒ **显式给根证书**（`tls_certs_only`）⇒ ⇒ 校验器**永远不会被构造**。
+    let certs: Vec<reqwest_a2a::Certificate> =
+        webpki_root_certs::TLS_SERVER_ROOT_CERTS
+            .iter()
+            .filter_map(|c| reqwest_a2a::Certificate::from_der(c.as_ref()).ok())
+            .collect();
+    let mut builder = reqwest_a2a::Client::builder().tls_certs_only(certs);
+    // ⚠ **回环不许走系统代理** —— 同一份口径（见 `crate::http_client`）。
+    if crate::http_client::is_loopback(peer_url) {
+        builder = builder.no_proxy();
+    }
+    builder.build().unwrap_or_default()
 }
 /// The peer's answer to a task -- taken the way the official A2A client
 /// takes it.

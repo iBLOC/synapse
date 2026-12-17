@@ -184,7 +184,54 @@ acp = ["dep:agent-client-protocol"]
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 tokio = { version = "1", features = ["full", "sync"] }
-reqwest = { version = "0.13", features = ["json", "stream", "multipart"] }
+# ⚠⚠⚠ **reqwest 0.12，不是 0.13**（2026-12-17）—— 这一行是**整套产品**
+# 在 Android 上能不能活的开关。
+#
+# ⚠ **0.13 的 `rustls` feature ＝ rustls 的「平台证书校验器」**
+# （`rustls-platform-verifier`）⇒ ⇒ **Android 上那个校验器要宿主 App 带一个
+# 原生 AAR 并初始化**（`android::init_with_env`）⇒ ⇒ 本 App 没有 ⇒ ⇒
+# 握手验证书那一步 `.expect("Expect rustls-platform-verifier to be
+# initialized")` **panic** ⇒ ⇒ 处理器在**响应头之前**崩 ⇒ ⇒ 客户端只看到
+# 「Connection closed before full header was received」。
+# ⇒ ⇒ 本仓 ≈20 处建 client 的地方（providers/*、coding_tools/*、tools/web/*）
+# 在手机上**都会**踩这一刀。
+#
+# ⇒ ⇒ **0.12 的 `rustls-tls` ＝ webpki 根证书**（编译进包）⇒ ⇒ **不碰平台
+# 校验器** ⇒ ⇒ 与**脑侧那把 client**（`encephalon/Cargo.toml` 里同一个
+# reqwest 0.12）**同一套 TLS** ⇒ ⇒ 一处实现，两端说同一种话。
+#
+# ⚠ **桌面那档保留默认 feature**（`default-tls` ＝ native-tls ＝ 系统证书库）
+# ⇒ ⇒ 桌面端仍认**系统证书库**（企业 CA 也在内）。
+[target.'cfg(not(any(target_arch = "wasm32", target_os = "android")))'.dependencies]
+reqwest = { version = "0.12", features = ["json", "stream", "multipart"] }
+
+# ⚠ **A2A SDK 那族（`a2a-lf`）自己钉的是 reqwest 0.13** ⇒ ⇒ 本仓自己的
+# client 用 0.12（webpki 根证书）⇒ ⇒ **只有这一处**需要 0.13 ⇒ ⇒ 那把
+# client **显式给根证书**（`tls_certs_only`，见 `src/a2a/client.rs`）
+# ⇒ ⇒ **平台证书校验器永远不会被构造** ⇒ ⇒ Android 上不会 panic。
+reqwest_a2a = { package = "reqwest", version = "0.13", features = ["json"] }
+
+# ⚠ **Mozilla 根证书（编译进包）** —— 给上面那把 0.13 的 client 用。
+# ⚠ **为什么不用平台证书库**：Android 上那套要宿主 App 带原生 AAR ＋ 初始化
+# ⇒ ⇒ 没有 ⇒ ⇒ 握手验证书那一步 panic（2026-12-17 那一刀的根因）。
+webpki-root-certs = "1.0"
+
+# ⚠⚠ **Android 那一档必须 `default-features = false`** ——
+#
+# ⚠ **为什么**：feature 是**全图统一**的 —— 本仓这一行若开着默认 feature，
+# `default-tls`（native-tls ⇒ openssl）就会被统一带进 **Android** 图 ⇒ ⇒
+# 交叉编译必挂（Android 没有 OpenSSL）⇒ ⇒ **与 `encephalon/Cargo.toml` 末尾
+# 那笔同源的债一模一样** ⇒ ⇒ 所以这里按 target 拆开（同一份口径）。
+#
+# ⚠ **只给 rustls（webpki 根证书）** ⇒ ⇒ **平台校验器整条路不在 Android 图里**
+# ⇒ ⇒ 那类 panic 从此**不可能**发生（不是「这次不踩」）。
+[target.'cfg(target_os = "android")'.dependencies]
+reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "multipart", "rustls-tls"] }
+# ⚠ **0.13 那把（A2A SDK 的边界）默认 feature 开着也没事** —— reqwest 0.13 的
+# `default-tls` ＝ **rustls**（不是 native-tls）⇒ ⇒ **不带 OpenSSL**
+# ⇒ ⇒ Android 上安全（上一刀那次的构建红就是 0.12 的 `default-tls` 带的）。
+reqwest_a2a = { package = "reqwest", version = "0.13", features = ["json"] }
+webpki-root-certs = "1.0"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 tokio = { version = "1", features = ["sync", "macros", "io-util", "rt", "time"] }
