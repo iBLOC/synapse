@@ -214,7 +214,7 @@ impl InstanceManager {
         }
     }
 
-    fn load_module(&self, id: &Uuid, package: &WasmPackage) -> Result<wasmtime::Module, String> {
+    fn load_module(&self, id: &Uuid, package: &WasmPackage) -> Result<super::Module, String> {
         let mut instances = self.instances.write();
         let instance = instances
             .get_mut(id)
@@ -239,7 +239,7 @@ mod tests {
                 )
             )
         "#;
-        let bytes = wat::parse_str(wat).unwrap();
+        let bytes = wat::parse_str(&crate::wasm::abi::with_abi(wat)).unwrap();
         let meta = PackageMetadata::new(
             PackageId::new(id),
             PackageVersion::new(1, 0, 0),
