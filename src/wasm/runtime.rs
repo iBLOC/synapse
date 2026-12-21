@@ -1,53 +1,16 @@
+use super::abi;
 use super::host_http::{
     process_http_request, E_NO_MEMORY, E_NO_TRANSPORT, E_OOB, E_REQ_TOO_LARGE, E_RESP_TOO_SMALL,
     HttpHostConfig, HttpHostState, HttpPolicy,
 };
 use super::package::WasmPackage;
+pub use super::types::{ExecutionResult, RuntimeConfig};
 use std::path::Path;
 use wasmtime::{Caller, Config, Engine, Linker, Module, Store};
 
-#[derive(Debug, Clone)]
-pub struct RuntimeConfig {
-    pub fuel_limit: Option<u64>,
-    pub memory_limit_mb: Option<u32>,
-    pub max_stack_kb: Option<u32>,
-}
-
-impl Default for RuntimeConfig {
-    fn default() -> Self {
-        Self {
-            fuel_limit: Some(10_000_000),
-            memory_limit_mb: Some(128),
-            max_stack_kb: Some(1024),
-        }
-    }
-}
-
-impl RuntimeConfig {
-    pub fn strict() -> Self {
-        Self {
-            fuel_limit: Some(1_000_000),
-            memory_limit_mb: Some(64),
-            max_stack_kb: Some(512),
-        }
-    }
-
-    pub fn permissive() -> Self {
-        Self {
-            fuel_limit: None,
-            memory_limit_mb: Some(512),
-            max_stack_kb: Some(4096),
-        }
-    }
-}
-
-#[derive(Debug, Clone)]
-pub struct ExecutionResult {
-    pub output: String,
-    pub fuel_consumed: u64,
-    pub memory_used_mb: u32,
-    pub duration_ms: u64,
-}
+// ⚠ RuntimeConfig／ExecutionResult 搬到了 super::types（2026-12-21）——
+//    原因：它们是**与平台无关的形状**，真机实现与桩实现要**共用同一份**
+//    ⇒ ⇒ 不放在任何一条实现线里（runtime.rs 走 wasmtime，runtime_stub.rs 走桩）。
 
 pub struct WasmRuntime {
     engine: Engine,
@@ -83,13 +46,44 @@ impl WasmRuntime {
     }
 
     pub fn load_module_from_bytes(&self, bytes: &[u8]) -> Result<Module, String> {
-        Module::from_binary(&self.engine, bytes)
-            .map_err(|e| format!("Failed to load WASM module: {}", e))
+        let module = Module::from_binary(&self.engine, bytes)
+            .map_err(|e| format!("Failed to load WASM module: {}", e))?;
+        // ⚠ **ABI 静态段：装载这一关就判**（导出在不在、签名对不对）。
+        //    ⇒ ⇒ 缺 synapse_abi_version 的镜像**装不进来**（不是「装进去再说」）。
+        abi::check_exports(&module).map_err(|e| e.to_string())?;
+        Ok(module)
     }
 
     pub fn load_module_from_file(&self, path: impl AsRef<Path>) -> Result<Module, String> {
-        Module::from_file(&self.engine, path.as_ref())
-            .map_err(|e| format!("Failed to load WASM module: {}", e))
+        let module = Module::from_file(&self.engine, path.as_ref())
+            .map_err(|e| format!("Failed to load WASM module: {}", e))?;
+        abi::check_exports(&module).map_err(|e| e.to_string())?;
+        Ok(module)
+    }
+
+    /// **ABI 握手（值段）** —— 实例化镜像 ⇒ 调它自报的 synapse_abi_version() ⇒ 比区间。
+    ///
+    /// ⚠ **为什么要单独一个入口**：安装面（「这个组件能不能进大脑」）要的是
+    ///    「**装进来之前**就知道它跟不跟得上」⇒ ⇒ 而版本号**只有实例化之后
+    ///    才拿得到**⇒ ⇒ 所以安装面走这一格；运行面走 execute 内建的同一格
+    ///    （值段在实例化之后、跑业务入口之前立刻判）。
+    ///
+    /// ⇒ ⇒ 两条路**用同一个导入面、判同一件事** ⇒ ⇒ 不许出现
+    ///    「安装时过了、运行时才炸」。
+    pub fn handshake(&self, module: &Module) -> Result<(), String> {
+        let mut store = Store::new(
+            &self.engine,
+            HttpHostState {
+                transport: None,
+                policy: HttpPolicy::default(),
+                used: 0,
+            },
+        );
+        let linker = Self::make_linker(&self.engine)?;
+        let instance = linker
+            .instantiate(&mut store, module)
+            .map_err(|e| format!("WASM module could not be instantiated by this host: {}", e))?;
+        abi::check_version(&mut store, &instance).map_err(|e| e.to_string())
     }
 
     pub fn execute(&self, module: &Module, entry: &str, input: &str) -> Result<ExecutionResult, String> {
@@ -131,21 +125,12 @@ impl WasmRuntime {
         )
     }
 
-    fn execute_inner(
-        &self,
-        module: &Module,
-        entry: &str,
-        input: &str,
-        host_state: HttpHostState,
-    ) -> Result<ExecutionResult, String> {
-        let start = std::time::Instant::now();
-        let mut store = Store::new(&self.engine, host_state);
-
-        if let Some(fuel) = self.config.fuel_limit {
-            store.set_fuel(fuel).map_err(|e| format!("Failed to set fuel: {}", e))?;
-        }
-
-        let mut linker: Linker<HttpHostState> = Linker::new(&self.engine);
+    /// **宿主导入面** —— 只有 env.http_request 一个（见 super::host_http）。
+    ///
+    /// ⚠ 提成独立函数 ⇒ ⇒ 「装载时握手」与「运行时握手」**用同一个导入面**
+    /// ⇒ ⇒ 不许两条路对「这个镜像能不能在本宿主实例化」给出不同答案。
+    fn make_linker(engine: &Engine) -> Result<Linker<HttpHostState>, String> {
+        let mut linker: Linker<HttpHostState> = Linker::new(engine);
         linker
             .func_wrap(
                 "env",
@@ -201,9 +186,30 @@ impl WasmRuntime {
                 },
             )
             .map_err(|e| format!("Failed to bind http_request import: {e}"))?;
+        Ok(linker)
+    }
+
+    fn execute_inner(
+        &self,
+        module: &Module,
+        entry: &str,
+        input: &str,
+        host_state: HttpHostState,
+    ) -> Result<ExecutionResult, String> {
+        let start = std::time::Instant::now();
+        let mut store = Store::new(&self.engine, host_state);
+
+        if let Some(fuel) = self.config.fuel_limit {
+            store.set_fuel(fuel).map_err(|e| format!("Failed to set fuel: {}", e))?;
+        }
+
+        let mut linker = Self::make_linker(&self.engine)?;
 
         let instance = linker.instantiate(&mut store, module)
             .map_err(|e| format!("Failed to instantiate: {}", e))?;
+        // ⚠ **ABI 值段**：实例化之后、跑业务入口之前 ⇒ ⇒ 立刻判版本。
+        //    ⇒ ⇒ 版本对不上 ⇒ ⇒ 业务入口**根本不会被调用**（不是「跑起来才炸」）。
+        abi::check_version(&mut store, &instance).map_err(|e| e.to_string())?;
 
         let mem = instance
             .get_memory(&mut store, "memory")
@@ -290,6 +296,26 @@ mod tests {
     use super::*;
     use crate::wasm::package::{PackageId, PackageVersion, PackageMetadata};
 
+    /// **给 WAT 补上 ABI 导出**（ABI v1：synapse_abi_version() -> i32）。
+    ///
+    /// ⚠ 为什么用「补」而不是「手写」：每个夹具都必须**符合契约**
+    ///    ⇒ ⇒ 补齐这件事只有一处做（不许每个夹具各写一遍，漏一个就假绿）。
+    fn with_abi(wat: &str) -> String {
+        let marker = "(module";
+        match wat.find(marker) {
+            Some(i) => {
+                let mut out = String::with_capacity(wat.len() + 96);
+                out.push_str(&wat[..i + marker.len()]);
+                out.push_str(
+                    "\n                (func (export \"synapse_abi_version\") (result i32) (i32.const 1))",
+                );
+                out.push_str(&wat[i + marker.len()..]);
+                out
+            }
+            None => wat.to_string(),
+        }
+    }
+
     #[test]
     fn test_runtime_creation() {
         let runtime = WasmRuntime::new();
@@ -322,7 +348,7 @@ mod tests {
             )
         "#;
 
-        let bytes = wat::parse_str(wat).unwrap();
+        let bytes = wat::parse_str(&with_abi(wat)).unwrap();
         let module = runtime.load_module_from_bytes(&bytes).unwrap();
         let result = runtime.execute(&module, "process", "test input").unwrap();
         assert!(result.memory_used_mb >= 1);
@@ -342,7 +368,7 @@ mod tests {
                 )
             )
         "#;
-        std::fs::write(&wasm_path, wat::parse_str(wat).unwrap()).unwrap();
+        std::fs::write(&wasm_path, wat::parse_str(&with_abi(wat)).unwrap()).unwrap();
 
         let runtime = WasmRuntime::new();
         let module = runtime.load_module_from_file(&wasm_path).unwrap();
@@ -365,7 +391,7 @@ mod tests {
             )
         "#;
 
-        let bytes = wat::parse_str(wat).unwrap();
+        let bytes = wat::parse_str(&with_abi(wat)).unwrap();
         let meta = PackageMetadata::new(
             PackageId::new("test-pkg"),
             PackageVersion::new(1, 0, 0),
@@ -390,7 +416,7 @@ mod tests {
                 )
             )
         "#;
-        let bytes = wat::parse_str(wat).unwrap();
+        let bytes = wat::parse_str(&with_abi(wat)).unwrap();
         let meta = PackageMetadata::new(
             PackageId::new("test-pkg"),
             PackageVersion::new(1, 0, 0),
@@ -418,9 +444,119 @@ mod tests {
             )
         "#;
 
-        let bytes = wat::parse_str(wat).unwrap();
+        let bytes = wat::parse_str(&with_abi(wat)).unwrap();
         let module = runtime.load_module_from_bytes(&bytes).unwrap();
         let result = runtime.execute(&module, "nonexistent", "x");
         assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_missing_abi_export_is_rejected_at_load() {
+        let runtime = WasmRuntime::new();
+        let wat = r#"
+            (module
+                (memory (export "memory") 1)
+                (func (export "handle") (param $p i32) (param $l i32) (result i32)
+                    local.get $l
+                )
+            )
+        "#;
+        let bytes = wat::parse_str(wat).unwrap();
+        let err = runtime.load_module_from_bytes(&bytes).unwrap_err();
+        assert!(err.contains("ABI incompatible"), "err = {err}");
+        assert!(err.contains("synapse_abi_version"), "err = {err}");
+    }
+
+    #[test]
+    fn test_abi_version_mismatch_is_rejected_before_entry_runs() {
+        let runtime = WasmRuntime::new();
+        let wat = r#"
+            (module
+                (memory (export "memory") 1)
+                (func (export "synapse_abi_version") (result i32) (i32.const 2))
+                (func (export "handle") (param $p i32) (param $l i32) (result i32)
+                    local.get $l
+                )
+            )
+        "#;
+        let bytes = wat::parse_str(wat).unwrap();
+        let module = runtime.load_module_from_bytes(&bytes).unwrap();
+        let err = runtime.execute(&module, "handle", "x").unwrap_err();
+        assert!(err.contains("ABI incompatible"), "err = {err}");
+        assert!(err.contains('2'), "err = {err}");
+    }
+
+    #[test]
+    fn test_missing_abi_export_is_rejected_at_load() {
+        let runtime = WasmRuntime::new();
+        // ⚠ **没有** synapse_abi_version 导出 ⇒ ⇒ 装载当场被拒
+        //    （今天没有这一格 ⇒ ⇒ 它会被装进去、注册成叶区、派发时才「消失」）。
+        let wat = r#"
+            (module
+                (memory (export "memory") 1)
+                (func (export "handle") (param $p i32) (param $l i32) (result i32)
+                    local.get $l
+                )
+            )
+        "#;
+        let bytes = wat::parse_str(wat).unwrap();
+        let err = runtime.load_module_from_bytes(&bytes).unwrap_err();
+        assert!(err.contains("ABI incompatible"), "err = {err}");
+        assert!(err.contains("synapse_abi_version"), "err = {err}");
+    }
+
+    #[test]
+    fn test_abi_version_mismatch_is_rejected_before_entry_runs() {
+        let runtime = WasmRuntime::new();
+        let wat = r#"
+            (module
+                (memory (export "memory") 1)
+                (func (export "synapse_abi_version") (result i32) (i32.const 2))
+                (func (export "handle") (param $p i32) (param $l i32) (result i32)
+                    local.get $l
+                )
+            )
+        "#;
+        let bytes = wat::parse_str(wat).unwrap();
+        // 静态段过（导出在、签名对）⇒ ⇒ 装载成功；
+        let module = runtime.load_module_from_bytes(&bytes).unwrap();
+        // 值段红 ⇒ ⇒ 业务入口**不会被调用**，错里带两个数。
+        let err = runtime.execute(&module, "handle", "x").unwrap_err();
+        assert!(err.contains("ABI incompatible"), "err = {err}");
+        assert!(err.contains('2'), "err = {err}");
+    }
+
+    #[test]
+    fn test_handshake_accepts_matching_version() {
+        let runtime = WasmRuntime::new();
+        let wat = r#"
+            (module
+                (memory (export "memory") 1)
+                (func (export "synapse_abi_version") (result i32) (i32.const 1))
+                (func (export "handle") (param $p i32) (param $l i32) (result i32)
+                    local.get $l
+                )
+            )
+        "#;
+        let bytes = wat::parse_str(wat).unwrap();
+        let module = runtime.load_module_from_bytes(&bytes).unwrap();
+        runtime.handshake(&module).unwrap();
+    }
+
+    #[test]
+    fn test_handshake_rejects_mismatch_and_carries_both_numbers() {
+        let runtime = WasmRuntime::new();
+        let wat = r#"
+            (module
+                (memory (export "memory") 1)
+                (func (export "synapse_abi_version") (result i32) (i32.const 7))
+            )
+        "#;
+        let bytes = wat::parse_str(wat).unwrap();
+        let module = runtime.load_module_from_bytes(&bytes).unwrap();
+        let err = runtime.handshake(&module).unwrap_err();
+        assert!(err.contains("ABI incompatible"), "err = {err}");
+        assert!(err.contains('7'), "err = {err}");
+        assert!(err.contains('1'), "err = {err}");
     }
 }

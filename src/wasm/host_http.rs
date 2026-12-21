@@ -674,7 +674,7 @@ mod tests {
     fn run_wat(wat: &str, with_http: bool) -> String {
         use super::super::runtime::WasmRuntime;
         let runtime = WasmRuntime::new();
-        let module = runtime.load_module_from_bytes(&wat::parse_str(wat).unwrap()).unwrap();
+        let module = runtime.load_module_from_bytes(&wat::parse_str(&crate::wasm::abi::with_abi(wat)).unwrap()).unwrap();
         let exec = if with_http {
             runtime
                 .execute_with_http(

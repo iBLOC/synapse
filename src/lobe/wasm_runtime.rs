@@ -41,6 +41,9 @@ pub struct WasmLobeRuntime {
     _engine: Mutex<Option<WasmEngineState>>,
 }
 
+/// **引擎态** —— 受支持的 target 上是真 wasmtime 三件套；
+/// 不受支持的 target 上是**占位**（wasmtime 压根不在那张 target 依赖表里）。
+#[cfg(wasm_runtime)]
 struct WasmEngineState {
     #[allow(dead_code)]
     engine: wasmtime::Engine,
@@ -48,6 +51,13 @@ struct WasmEngineState {
     module: wasmtime::Module,
     #[allow(dead_code)]
     store: wasmtime::Store<()>,
+}
+
+/// 不受支持 target 上的占位（**构造不出来** —— 那边根本没有 wasmtime）。
+#[cfg(not(wasm_runtime))]
+struct WasmEngineState {
+    #[allow(dead_code)]
+    _unsupported: (),
 }
 
 impl WasmLobeRuntime {
