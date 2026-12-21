@@ -37,6 +37,17 @@ pub trait LLMProvider: Send + Sync {
     fn provider_name(&self) -> &str;
     fn model(&self) -> &str;
 
+    /// **运行时换底址**（2026-12-21）—— 「换一个底址就换一个 provider」那一格。
+    ///
+    /// ⚠️ 默认实现是**不支持** ⇒ ⇒ 这一族没有「运行时换底址」这件事
+    /// ⇒ ⇒ 调用方不许把「调了没报错」当成「换成功了」。
+    fn set_base_url(&self, _base_url: &str) {}
+
+    /// **运行时换头**（2026-12-21）—— 底址换了，门头也得跟着换。
+    ///
+    /// ⚠️ 默认实现是**不支持** ⇒ ⇒ 同上。
+    fn set_extra_header(&self, _name: &str, _value: &str) {}
+
     async fn chat(&self, messages: Vec<Message>, options: ChatOptions) -> LLMResult<Message>;
 
     async fn stream_chat(

@@ -1,3 +1,5 @@
+use std::sync::{Arc, RwLock};
+
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 
@@ -12,7 +14,12 @@ pub const DEFAULT_EMBEDDING_MODEL: &str = "text-embedding-3-small";
 pub struct OpenAIProvider {
     client: reqwest::Client,
     api_key: String,
-    base_url: String,
+    /// **底址（运行时可换）** —— 「换一个底址就换一个 provider」那一格。
+    ///
+    /// ⚠️ **为什么不再是普通字段**（2026-12-21）：底址**不许**再是启动那一刻的
+    /// 快照 ⇒ ⇒ 脑面每次重启换一个口 ⇒ ⇒ 冻住的底址失联 ⇒ ⇒ 请求失败
+    /// ⇒ ⇒ 静默回落 hash-bag（失败长得像成功）⇒ ⇒ 这一格必须是**活的**。
+    base_url: Arc<RwLock<String>>,
     default_model: String,
     /// **向量模型**（`/v1/embeddings` 请求体里那个 `model` 字段）。
     ///
@@ -28,7 +35,8 @@ pub struct OpenAIProvider {
     /// ⇒ ⇒ 没有这一格，「本地推理由大脑提供」那条路根本走不通（⇒ ⇒ 401）。
     ///
     /// ⚠️ **不进日志、不进错误信息** —— 这里装的是凭据。
-    extra_headers: Vec<(String, String)>,
+    /// **额外请求头（运行时可换）** —— 与底址同一个道理：换了底址，门头也得换。
+    extra_headers: Arc<RwLock<Vec<(String, String)>>>,
 }
 
 impl OpenAIProvider {
@@ -42,16 +50,47 @@ impl OpenAIProvider {
                 .build()
                 .unwrap_or_else(|_| reqwest::Client::new()),
             api_key,
-            base_url: "https://api.openai.com/v1".to_string(),
+            base_url: Arc::new(RwLock::new("https://api.openai.com/v1".to_string())),
             default_model: "gpt-4o".to_string(),
             embedding_model: DEFAULT_EMBEDDING_MODEL.to_string(),
-            extra_headers: Vec::new(),
+            extra_headers: Arc::new(RwLock::new(Vec::new())),
         }
     }
 
     pub fn with_base_url(mut self, base_url: impl Into<String>) -> Self {
-        self.base_url = base_url.into();
+        *self.base_url.write().unwrap_or_else(|e| e.into_inner()) = base_url.into();
         self
+    }
+
+    /// **运行时换底址** —— 「换一个底址就换一个 provider」那一格。
+    ///
+    /// ⚠️ **这一格是海马体那把「活的底址」的落点**（2026-12-21）：宿主在
+    /// 运行时把脑面**当前**的地址递进来 ⇒ ⇒ 脑面换口不必重启海马体。
+    pub fn set_base_url(&self, base_url: impl Into<String>) {
+        let base = base_url.into();
+        *self.base_url.write().unwrap_or_else(|e| e.into_inner()) = base;
+    }
+
+    /// **此刻的底址**（用时取）。
+    pub fn base_url(&self) -> String {
+        self.base_url
+            .read()
+            .map(|base| base.clone())
+            .unwrap_or_else(|e| e.into_inner().clone())
+    }
+
+    /// **运行时换头** —— 同名**替换**（不是追加第二份）。
+    ///
+    /// ⚠️ 为什么需要：底址换到脑面 ⇒ ⇒ 门头（x-admin-token）也得跟着换
+    /// ⇒ ⇒ 留着旧的那把钥匙 ⇒ ⇒ 401（而不是「门没钥匙」的真话）。
+    pub fn set_extra_header(&self, name: impl Into<String>, value: impl Into<String>) {
+        let name = name.into();
+        let value = value.into();
+        let mut headers = self.extra_headers.write().unwrap_or_else(|e| e.into_inner());
+        match headers.iter_mut().find(|(n, _)| *n == name) {
+            Some(entry) => entry.1 = value,
+            None => headers.push((name, value)),
+        }
     }
 
     pub fn with_model(mut self, model: impl Into<String>) -> Self {
@@ -87,10 +126,10 @@ impl OpenAIProvider {
                 .build()
                 .unwrap_or_else(|_| reqwest::Client::new()),
             api_key: std::env::var("OPENAI_API_KEY").unwrap_or_else(|_| "no-key".into()),
-            base_url: base_url.into(),
+            base_url: Arc::new(RwLock::new(base_url.into())),
             default_model: model.into(),
             embedding_model: DEFAULT_EMBEDDING_MODEL.to_string(),
-            extra_headers: Vec::new(),
+            extra_headers: Arc::new(RwLock::new(Vec::new())),
         }
     }
 
@@ -104,14 +143,22 @@ impl OpenAIProvider {
         name: impl Into<String>,
         value: impl Into<String>,
     ) -> Self {
-        self.extra_headers.push((name.into(), value.into()));
+        self.extra_headers
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push((name.into(), value.into()));
         self
     }
 
     /// 把额外请求头盖到请求上。
     fn apply_extra_headers(&self, rb: reqwest::RequestBuilder) -> reqwest::RequestBuilder {
         let mut rb = rb;
-        for (name, value) in &self.extra_headers {
+        let headers = self
+            .extra_headers
+            .read()
+            .map(|h| h.clone())
+            .unwrap_or_else(|e| e.into_inner().clone());
+        for (name, value) in &headers {
             rb = rb.header(name.as_str(), value.as_str());
         }
         rb
@@ -126,6 +173,16 @@ impl LLMProvider for OpenAIProvider {
 
     fn model(&self) -> &str {
         &self.default_model
+    }
+
+    /// ⚠️ **运行时换底址**（2026-12-21）—— 这一族支持（OpenAIProvider 那一族）。
+    fn set_base_url(&self, base_url: &str) {
+        OpenAIProvider::set_base_url(self, base_url);
+    }
+
+    /// ⚠️ **运行时换头**（2026-12-21）—— 这一族支持。
+    fn set_extra_header(&self, name: &str, value: &str) {
+        OpenAIProvider::set_extra_header(self, name, value);
     }
 
     async fn chat(&self, messages: Vec<Message>, options: ChatOptions) -> LLMResult<Message> {
@@ -177,7 +234,7 @@ impl LLMProvider for OpenAIProvider {
         let response = self
             .apply_extra_headers(
                 self.client
-                    .post(format!("{}/chat/completions", self.base_url))
+                    .post(format!("{}/chat/completions", self.base_url()))
                     .header("Authorization", format!("Bearer {}", self.api_key))
                     .header("Content-Type", "application/json"),
             )
@@ -271,7 +328,7 @@ impl LLMProvider for OpenAIProvider {
         let response = self
             .apply_extra_headers(
                 self.client
-                    .post(format!("{}/embeddings", self.base_url))
+                    .post(format!("{}/embeddings", self.base_url()))
                     .header("Authorization", format!("Bearer {}", self.api_key))
                     .header("Content-Type", "application/json"),
             )
@@ -357,6 +414,51 @@ struct OpenAIEmbedding {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// ⚠️ **换底址 ⇒ ⇒ 下一次调用就用新底址**（2026-12-21）——
+    ///   「向量底址冻在启动那一刻」那一族回归的钉子。
+    ///
+    /// ⚠️ **不打真脑面**：起一条**真的**回环口把它抓下来（不 mock provider
+    /// ⇒ ⇒ 断言的是**真的发出去的那一份**）。
+    #[tokio::test]
+    async fn changing_the_base_url_changes_where_the_next_call_goes() {
+        let second = std::net::TcpListener::bind("127.0.0.1:0").expect("bind loopback");
+        let second_addr = second.local_addr().expect("addr");
+        second
+            .set_nonblocking(true)
+            .expect("the listener must be pollable without blocking");
+
+        // ⚠️ 旧底址指向一个**没人听**的口 ⇒ ⇒ 「没换成功」就必然打那儿
+        // ⇒ ⇒ 失败长得像成功这件事在这里是**结构性**的。
+        let provider = OpenAIProvider::new(String::new())
+            .with_base_url("http://127.0.0.1:1/v1");
+        provider.set_base_url(format!("http://{second_addr}/v1"));
+
+        let _ = provider.embeddings(vec!["hi".to_string()]).await;
+
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        let mut seen = false;
+        while std::time::Instant::now() < deadline {
+            match second.accept() {
+                Ok((mut sock, _)) => {
+                    use std::io::{Read, Write};
+                    let mut buf = vec![0u8; 8192];
+                    let n = sock.read(&mut buf).unwrap_or(0);
+                    seen = n > 0;
+                    let _ = sock.write_all(
+                        b"HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 2\r\n\r\n[]",
+                    );
+                    let _ = sock.flush();
+                    break;
+                }
+                Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                    tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+                }
+                Err(_) => break,
+            }
+        }
+        assert!(seen, "the next call must go to the NEW base");
+    }
 
     /// ⚠️ **「用哪枚向量模型」必须真的发出去**（2026-11-23）——
     /// 此前请求体里**写死** `text-embedding-3-small` ⇒ ⇒ 界面上选的那枚
