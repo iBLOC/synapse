@@ -83,9 +83,11 @@ pub fn check_exports(module: &wasmtime::Module) -> Result<(), AbiError> {
 
     match ext {
         ExternType::Func(f) => {
-            let params = f.params();
-            let results = f.results();
-            if params.is_empty() && results.len() == 1 && results[0] == ValType::I32 {
+            // ⚠ wasmtime 50 起 `params()/results()` 返回的是**迭代器**（不再是 `&[ValType]`）
+            //   ⇒ 这里先收成 Vec，后面的 slice 用法（is_empty/len/[0]/iter）才成立。
+            let params: Vec<ValType> = f.params().collect();
+            let results: Vec<ValType> = f.results().collect();
+            if params.is_empty() && results.len() == 1 && ValType::eq(&results[0], &ValType::I32) {
                 return Ok(());
             }
             let detail = format!(
