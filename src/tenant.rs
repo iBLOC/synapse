@@ -141,7 +141,7 @@ mod tests {
     }
 
     #[test]
-    fn the_endbrains_own_principal_shape_survives_intact() {
+    fn the_encephalons_own_principal_shape_survives_intact() {
         // ⚠️ **大脑每天都在递的那个形状** —— `security/identity.rs` 的
         // `derive_principal_id` ⇒ `principal:<32 hex>` ⇒ ⇒ **带冒号**
         // ⇒ ⇒ 不是合法海马体租户 ⇒ ⇒ 必须 slug ⇒ ⇒ 而且拼上基名后仍要 ≤ 64。
