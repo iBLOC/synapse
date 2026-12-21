@@ -1,3 +1,57 @@
+**Updated**: 2026-12-21 (㴰 **「synapse 三目录三分支盘点 —— 而这一刀真正的收获:**「**一棵工作树脏，不等于它有独有内容；一份副本老，不等于它是活件** —— 真判据只有两把尺：**逐字节**（那个 blob 在不在仓对象库里）＋ **逐行**（那一行是不是 master 已经更新过的那一行）」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-21 | authority=measured | scope=project | source=用户逐字（「synapse也有几个目录一起看看及时合并清理」）＋ 承家族事项「iBLOC 分支合入」 | 改动=**synapse**（**改** `AGENTS.md`（本条）｜**合** `feat/endbrain-ledger-20261220` → 合并提交 `5eae468`（台账条目 U+3CDA）｜**合** `feat/endbrain-r7-20261221` → 合并提交 `d9ffea2`（`src/tenant.rs` 一处**测试活标识符**改名，**产品行为零改动**））｜**真删** `C:\Projects\iBLOC\synapse-wt-android-tls-20261213`（孤儿副本，45,113,408 B ／ 1,816 文件）｜**清** 两棵已合工作树 ＋ 两条已合本地分支｜**未推远端** | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么（synapse 三目录 × 三分支全景）** ——
+　❶ **三目录性质判定（逐字依据）** ——
+　　❶ `C:\Projects\iBLOC\synapse` ＝ **主检出**（master ＝ `7827cff` ＝ `origin/master`）⇒ ⇒ 主检出那处未提交 `Cargo.toml`（**本机 path 依赖改写成绝对路径**，不是产品改动）**全程一字未动**（SHA-256 前后逐字相同，见 ③❷）⇒ ⇒ **可留**。
+　　❷ `C:\Projects\iBLOC\synapse-wip` ＝ **已登记工作树**（`git worktree list` 里有）｜detached 在 `345ba35`（该提交是 master 的祖先）｜**30 件脏项**（16 改 ＋ 14 未跟踪）⇒ ⇒ 内容判定见 ②❶ ⇒ ⇒ **本刀不删**（理由与命令见 ④❸）。
+　　❸ `C:\Projects\iBLOC\synapse-wt-android-tls-20261213` ＝ **真孤儿副本**：**无 `.git`**（实读 `NO .git`）｜**不在 `git worktree list`**｜**近 3 天零改动**（最新 mtime 2026-12-13 10:04:05）｜45,113,408 B ／ 1,816 文件 ⇒ ⇒ **可真删**（读数见 ③❸）。
+　❷ **三条分支逐条内容级判定**（用 `git diff --stat` ＋ `--numstat` ＋ `merge-base` ⇒ ⇒ **不看提交标题**）——
+　　❶ `feat/endbrain-ledger-20261220`（`1f870d2`）＝ 相对 master **1 文件 ／ +14 ／ −0**（`AGENTS.md` 一条台账条目 U+3CDA）｜`merge-base` ＝ **master 本体** ⇒ ⇒ **该合**：它记的那一刀（端脑残留清理）**早已合进 master 并推上远端**（`5abc7ba`／`b9d0fda`）⇒ ⇒ 这一条是**已完成工作的史证落账**，而 master 至今**没有它** ⇒ ⇒ 合。
+　　❷ `feat/endbrain-r7-20261221`（`862d0e9`）＝ **1 文件 ／ +1 ／ −1**（`src/tenant.rs:144` 的测试活标识符 `the_endbrains_own_principal_shape_survives_intact` → `the_encephalons_own_principal_shape_survives_intact`）｜`merge-base` ＝ **master 本体** ⇒ ⇒ **该合**：承家族事项「叶区 WASM 化与端脑去留」—— 2026-12-19「端脑复查刀」结案时明确把「`synapse/src/tenant.rs:144` 活标识符」**交回**（事项 context 原文：「代码/路由层残留只读交回：既有闸盲区 336 行＋synapse/src/tenant.rs:144 活标识符」）⇒ ⇒ 这一刀是那笔交回的**收尾**，不是另立口径；且 master 上 `endbrains` 全仓**只此 1 处**（`git grep -c` 实测）⇒ ⇒ 合。
+　　❸ `keep/wip-synapse-master-20261213`（`4a6d4ed`）＝ 相对**它自己的基点** `38c90af` **6 文件 ／ +976 ／ −597** ⇒ ⇒ **该留**（不合并、不删）：❶ 它**自己写着**「wip: 主检出在飞面快照（2026-12-13）—— 6 项未提交改动原样留存，**不合进主线**」⇒ ⇒ 归属明示；❷ 它的内容**不在 master**：`src/lobe/encephalon_registration.rs` 多出**登记面 admin 钥匙**（`TELENCEPHALON_ADMIN_KEY`／`CORTEX_ADMIN_KEY` → `X-Admin-Token` 头；master 那份**没有**）＋ `crates/modalities/src/{glob.rs,input_modalities.rs}` 的**模型卡真相规则表**（master 的 `crates/modalities/src/lib.rs` 只有词表，没有 `RULES`）⇒ ⇒ **在飞且有价值**；❸ 承家族事项结论「**叶区 WASM 化不在本刀范围**（是否对低频叶区试点仍待拍板）」⇒ ⇒ 这一支正压在那条**待拍板**线上 ⇒ ⇒ **不许顺手合**；❹ 但它**已经备份在远端**（`origin/keep/wip-synapse-master-20261213` ＝ `4a6d4ed`）⇒ ⇒ 本地那一份删不删都不丢数据。
+　❸ **合线与清理形态** ——
+　　❶ **两条 `--no-ff` 合并都在隔离工作树里做**：工作树 `C:\Projects\iBLOC\synapse-wt-merge-20261221`（detached 在 `7827cff`）⇒ ⇒ **为什么放兄弟位置而不是仓内 `.worktrees/`**：本仓 `Cargo.toml` 有一条 path 依赖 `ziti-v2 = { path = "../ziti-rust/crates/ziti-v2" }` ⇒ ⇒ 放在 `synapse\.worktrees\` 下会解析到不存在的 `synapse\.worktrees\ziti-rust\…` ⇒ ⇒ 兄弟位置才解析得到真身 `C:\Projects\iBLOC\ziti-rust` ⇒ ⇒ **隔离工作树也得能编**。
+　　❷ **两条合并真冲突 0 处**：合并提交 `5eae468`（父 `7827cff` ＋ 母 `1f870d2`）｜`d9ffea2`（父 `5eae468` ＋ 母 `862d0e9`）。
+　　❸ **主检出用 `git merge --ff-only` 落指针** ⇒ ⇒ 工作树面只被更新 `AGENTS.md` 与 `src/tenant.rs` 两个文件 ⇒ ⇒ **那处未提交的 `Cargo.toml` 一字未动**（SHA-256 前后逐字相同，见 ③❷）⇒ ⇒ **主检出的在飞面一件未丢**。
+　　❹ **合完清两棵已合工作树 ＋ 两条已合本地分支**（`git worktree remove` ／ `git branch -d`，真删不走回收站）⇒ ⇒ 那两笔特性提交**都还在 master 的历史里**（合并提交的第二父）⇒ ⇒ 删分支**不丢内容**。
+
+② **⚠ 真撞** ——
+　❶ **「工作树脏」与「工作树有独有内容」不是一件事** —— `synapse-wip` 那 30 件脏项，逐行量：**新增 855 行里 833 行已经落在 master（97.4%）**；**14 个未跟踪文件里 7 个与 master 逐字节相同**（`src/a2a/extension.rs`／`src/providers/glob.rs`／`tests/a2a_extension_negotiation.rs`／`tests/a2a_task_lifecycle.rs`／`examples/a2a_interop_server.rs`／`examples/a2a_sdk_probe.py`／`examples/adk_remote_probe.py`）⇒ ⇒ 剩下那些「不同」**全部是 master 更新**：❶ `src/providers/catalog.rs`：`PresetModelDoc` → `pub struct PresetDocList`（master 那份更晚）｜❷ `docs/zh/guide/examples.md`：master 已把 ADK 1.x 三个示例（`simple_agent`／`react_agent`／`agent_with_tools`）退役并改写成 `adk2_workflow` 那条路线（**承「synapse ADK 2.0 兼容」已收口**）｜❸ `Cargo.lock`：master 的依赖版本更高（reqwest 0.13.5／thiserror 2.0.21／syn 3.0.10）｜❹ `src/tools/web/*` 与 `src/providers/input_modalities.rs`：master 已把「端脑」措辞换成「大脑」、已多出 `engine_binary.rs`／`server.rs`、已把词表下沉到 `synapse-modalities` 小 crate ⇒ ⇒ **零独有内容** ⇒ ⇒ **合上去＝回退 master** ⇒ ⇒ **不合并**。
+　❷ **孤儿目录里嵌着三样「不是 synapse 源码」的东西** ——
+　　❶ `.worktrees\feat-version-0.0.1-20261213`：它有一行 `.git` 指针 `gitdir: C:/Projects/iBLOC/synapse/.git/worktrees/feat-version-0.0.1-20261213` ⇒ ⇒ 而**那个 gitdir 早已被 prune**（`synapse\.git\worktrees\` 现在只剩三枚：`endbrain-ledger-20261220`／`endbrain-r7-20261221`／`synapse-wip`）⇒ ⇒ **指向悬空** ⇒ ⇒ 这棵嵌套工作树**根本不是工作树**，只是一份检出副本（而它那版内容早已合进 master：`9149c7d`）。
+　　❷ `.worktrees\ziti-rust`：**无 `.git` 的 ziti-rust 副本**（11,525,247 B ／ 23 文件）⇒ ⇒ 真身 `C:\Projects\iBLOC\ziti-rust` **是独立 git 仓**（master `4106485`）⇒ ⇒ 副本冗余。
+　　❸ `.mimosa`（工具状态 67,923 B）＋ `docs\.mimosa` ⇒ ⇒ 活仓 `synapse\.mimosa` 与 `synapse\docs\.mimosa` **另有一份** ⇒ ⇒ 孤儿里这份是冻结副本。
+　❸ **孤儿那 424 个源文件，423 个的 blob 就在 synapse 的对象库里** —— 用 `git rev-list --all --objects` 建全量 blob 表 ＋ `git hash-object` 逐文件比对 ⇒ ⇒ **423/424 的内容都在仓历史里**；唯一例外是根 `Cargo.toml`（9,025 B）⇒ ⇒ 实读它是**更旧**的一份（`version = "0.1.0"` ＋ reqwest **0.13** ＋ 没有 Android 那一档的 0.12 分段 ⇒ ⇒ 早于本仓 12-13 版本归一与 12-17 Android TLS 两刀）⇒ ⇒ **零独有内容** ⇒ ⇒ 删它不丢任何源码。
+
+③ **⚠ 读数与权威等级（分档，不许用低档冒充高档）** ——
+　❶ **分支内容级读数** ——
+　　❶ `feat/endbrain-ledger-20261220` vs master：`1 file changed, 14 insertions(+)` ／ numstat `14  0  AGENTS.md`。
+　　❷ `feat/endbrain-r7-20261221` vs master：`1 file changed, 1 insertion(+), 1 deletion(-)` ／ numstat `1  1  src/tenant.rs`。
+　　❸ `keep/wip-synapse-master-20261213` vs **它自己的**基点 `38c90af`：`6 files changed, 976 insertions(+), 597 deletions(-)`（numstat：`crates/modalities/src/glob.rs` +82／`crates/modalities/src/input_modalities.rs` +723／`crates/modalities/src/lib.rs` +14／`src/lobe/encephalon_registration.rs` +137 −3／`src/providers/glob.rs` +5 −29／`src/providers/input_modalities.rs` +15 −565）⇒ ⇒ **它相对 master 看着像 61 个文件的差异，绝大部分是 master 自己前进的那一段** ⇒ ⇒ **必须对基点比，才看得出它自己的增量**。
+　　❹ `git merge-base` 实测：`feat/endbrain-ledger-20261220` ＝ `feat/endbrain-r7-20261221` ＝ **master 本体**（`7827cff`）｜`keep/wip-synapse-master-20261213` ＝ `38c90af`｜`345ba35` **是 master 的祖先**（`merge-base --is-ancestor` ⇒ EXIT=0）。
+　❷ **主检出在飞面** —— 合线前录 `Cargo.toml` SHA-256 ＝ **`5292F35F730DA38852B51C76675FEA6AD873E603EAD7159A65E36365255BBF7F`** ⇒ ⇒ 合线后**逐字相同** ⇒ ⇒ **那处未提交改动一件未丢**；实测它是**本机 path 依赖改写**（`synapse-privacy`／`synapse-modalities` 两条 `path = "crates/…"` 改成 `path = "C:\Projects\iBLOC\synapse\crates/…"`）⇒ ⇒ **不是产品改动，但本刀不动它**。
+　❸ **孤儿目录读数** ——
+　　❶ 体积：**45,113,408 B ／ 1,816 文件**（`.worktrees` 28,613,712 B ／ 908 文件；`docs` 14,003,998 B ／ 578 文件，含 400+ 个 `docs\.vitepress\dist` 构建产物；`src` 1,641,263 B ／ 226 文件）。
+　　❷ 活跃度：**近 3 天改动文件数 ＝ 0**；最新 mtime ＝ **2026-12-13 10:04:05** ⇒ ⇒ 8 天没人碰过。
+　　❸ **C 盘余量（真删前后）**：**202,595,696,640 B → 202,616,487,936 B** ⇒ ⇒ 净增 **20,791,296 B**（≈19.8 MiB）｜⚠️ 净增**小于**目录标称字节（45,113,408 B）⇒ ⇒ 本机有并发会话同时在写盘 ⇒ ⇒ 差额**不归本刀**，如实记。
+　❹ **闸级读数（合线后，家族面）** ——
+　　❶ 端脑残留闸 `node scripts/check-endbrain-residue.mjs` ⇒ ⇒ **EXIT=1 ／ 违规 8,634 条** ⇒ ⇒ **与基线逐字同数**（那 8,634 条是家族既存欠账，全部落在主检出**未跟踪**的 `artifacts/`／`.scratch/`／`.zcode/` 上，属 R6 文档面）⇒ ⇒ **本刀零新增红**；扫描面 **2,917** 个源文件（shadow／encephalon／synapse／neuron 四仓族）。
+　　❷ 圈码闸 `node scripts/check-ledger-codepoints.mjs` ⇒ ⇒ **EXIT=0**（工作树／索引／提交树三面各 **1,225 条条目**，码位两两不同 ＋ 注解与真实码位一致）｜基线既存撞号 **48** 条 ＋ 歧义引用 **234** 处 ＝ 基线豁免的那笔债 ⇒ ⇒ **本条不重复红**。
+　　❸ 可读性闸 `node scripts/check-ledger-readability.mjs` ⇒ ⇒ **EXIT=0**（三面各 **6/6** 条判据）。
+　　❹ 取号纪律闸 `node scripts/check-ledger-codepoint-take.mjs --verify U+3D30` ⇒ ⇒ **字形命中 0 ／ 码位串命中 0 ⇒ CLEAN（真空闲）**；同一遍的**负控**（父仓面水位那枚 U+3D27）字形命中 **115** ／ 码位串命中 **180** ⇒ ⇒ 扫描器**不是恒零的假读数** ✔。
+　❺ **编译级读数**：`cargo test --offline --lib -- tenant` ⇒ ⇒ **EXIT=0**（编译通过：`Finished test profile [unoptimized + debuginfo] target(s) in 5m 04s`）｜**8 条全过 ／ 0 红 ／ 0 忽略**（另有 555 条被过滤）｜其中 **`test tenant::tests::the_encephalons_own_principal_shape_survives_intact ... ok`** ⇒ ⇒ **改名后的那条活标识符单测真跑真过**｜warnings **5** 条（全为 `dead_code`／未读字段一类既有告警，与本刀无关）｜⚠️ 本条只跑 `--lib` 的 tenant 那一族 ⇒ ⇒ **全库其余 555 条未跑**（未测到；缺的数据：全库测试时长）
+
+④ **⚠ 仍然欠着的（如实记）** ——
+　❶ **主检出那处未提交 `Cargo.toml` 仍在** ⇒ ⇒ 本机 path 依赖绝对路径改写 ⇒ ⇒ 本刀**不动它**（在飞面不碰）⇒ ⇒ 归它自己的那把刀去落。
+　❷ **CI 未跑**（本轮**未推远端** ⇒ ⇒ CI 无从跑起）⇒ ⇒ 以上**全是主机级读数** ⇒ ⇒ **不许说「CI 上它绿了」**。
+　❸ **`synapse-wip` 本刀未删** ⇒ ⇒ 判定是「内容已在 master 且 master 更新 ⇒ 零独有内容」，但它**工作树不干净** ⇒ ⇒ 真删要 `--force`（＝销毁在飞内容）⇒ ⇒ 按纪律**不自动删** ⇒ ⇒ **交主对话拍板**；建议路径：先把那 30 件脏项落成一条 `keep/` 存档分支（零丢失）⇒ ⇒ 再 `git worktree remove`（此时工作树已干净，**不需要 `--force`**）。
+　❹ **`keep/wip-synapse-master-20261213` 未合、未动** ⇒ ⇒ 它的两件真活（登记面 admin 钥匙 ＋ 模型卡规则表下沉）**在飞** ⇒ ⇒ 归「叶区 WASM 试点是否启动」那条**待拍板**线。
+　❺ **本轮未推远端** ⇒ ⇒ 待推清单见交回报告（`master` → `origin/master`）。
+
+⑤ **⚠️ 圈码** —— 本条占 **U+3D30（㴰）** ——
+　⚠️ **本仓不在取号闸的三个面里**（那三个面 ＝ 父仓／移动端／桌面端）⇒ ⇒ 本仓按家族先例走「**取家族最高水位之上**」那一支（承本仓 U+3CDA 条的取法）⇒ ⇒ **家族最高已声明码位 ＝ 官方候选窗的顶枚**（那一枚被两把并发刀各占一次 ⇒ ⇒ 按「写出来＝占号」**不写它的裸号**）⇒ ⇒ 官方候选窗 ＝ 父仓面水位（**U+3D27**）之上的八枚 ⇒ ⇒ **逐枚已被占**（占用源＝并发会话的工作树台账）⇒ ⇒ 取**窗之上**的第一枚 **U+3D30** ⇒ ⇒ `--verify` 实测**字形 0 ／ 码位串 0 ⇒ CLEAN（真空闲）**｜负控（水位那枚 U+3D27）字形 **115** ／ 串 **180** ✔｜⚠️ **落笔后仍须复跑 `--verify U+3D30`**（并发会话会抢号；抢了就在同窗改占最高双零号，且改号那一笔的提交信息里必须**独占一行**写「删除台账条目 <码位字形>（<码位>）」）｜⚠️ **本条不写别的裸号当候选**｜⚠️ 字形由码位算出（`String.fromCodePoint`），不凭手打
 **Updated**: 2026-12-20 (㳚 **「兄弟仓「端脑」残留清理 ＋ 跨仓闸扩面 —— 而这一刀真正的收获:**「**对外文档里的旧产品名，是读者唯一看得见的残留** —— 代码改了、文档没改 ⇒ ⇒ 读者读到的还是旧世界」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-20 | authority=measured | scope=project | source=用户 2026-12-16 逐字（「端脑的概念已经没有了及时清理ui和文档中的过时内容」）＋ 父仓 U+3C07 条（shadow 侧那一刀） | 改动=synapse〔**改** `AGENTS.md`（本条）；本仓那一刀的落点见 ①〕 —— **本刀只动本仓这一棵隔离工作树**：未改本仓 master 的任何文件（主检出的在飞改动是别的会话的）、未推远端、未改任何版本号、未改 API 契约 | 读数=见 ③ | status=active | supersedes=none
