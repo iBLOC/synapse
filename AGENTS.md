@@ -1,3 +1,34 @@
+**Updated**: 2026-12-21 (㵇 **「synapse 这一刀把 WASM 运行时按 target 裁剪、并且把 ABI 握手接进装载路径 —— 而这一刀真正的收获:**「**『多端兼容』的真实含义是「64 位端都能跑，32 位端一律不行」—— 把这件事从一条埋在 cargo 报错里的线索，变成一张表 ＋ 一条 build.rs 规则 ＋ 一个显式的桩**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-21 | authority=measured | scope=project | source=事项「iBLOC 分支合入」＋ 用户逐字「wasm 运行时迁入大脑需要多端兼容」＋「不兼容组件要明确拒绝，而不是静默少一个叶区」 | 改动=**synapse**（**合** `feat/wasm-runtime-target-gate-abi-20261221` → 合并提交 `1158517b`（双亲 `34028aa` ＋ `b32f7c0`）｜**新** `build.rs`（唯一 cfg 口径）｜**新** `src/wasm/abi.rs`（握手契约与四档错）｜**新** `src/wasm/runtime_stub.rs`（不支持端走桩）｜**新** `src/wasm/types.rs`｜改 `Cargo.toml`（wasmtime 按 target 裁剪 ＋ optional ＋ feature 门）｜改 `src/wasm/runtime.rs`／`instance.rs`／`host_http.rs`／`mod.rs` ＋ `src/lobe/wasm_runtime.rs`（装载前静态段 ＋ 实例化后值段））—— 未改任何产品版本号｜未删任何闸｜未改弱任何既有闸｜**主检出的在飞面一字未碰**（那处未提交的 Cargo.toml 是本机 path 依赖改写，不是产品改动） | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** —— 本条占 U+3D47（㵇）。
+　❶ **依赖按 target 裁剪** —— wasmtime 从无条件 `[dependencies]` 搬进排除 wasm32／arm／x86 的 target 表且 `optional = true`；wat 搬进 dev-dependencies ⇒ ⇒ 32 位端与客侧镜像的依赖图里**没有** wasmtime（不是文本声明，是 `cargo metadata --filter-platform` 实测的家族包数：x86_64 与 aarch64 各 26、armv7 与 wasm32 各 0）。
+　❷ **feature 门不许默认关** —— `wasm-runtime = ["dep:wasmtime"]` 且 `default = ["wasm-runtime"]` ⇒ ⇒ 关掉＝静默降级 ⇒ ⇒ 不许。
+　❸ **唯一口径在 build.rs** —— `SUPPORTED_ARCHES` 四枚（x86_64／aarch64／riscv64／s390x）＋ `rustc-cfg=wasm_runtime` ＋ `rustc-check-cfg=cfg(wasm_runtime)` ⇒ ⇒ 业务代码里不许手写 target_arch 判断。
+　❹ **不支持端是「桩」不是「消失」** —— `runtime_stub.rs` 公开面一字不变（消费方零改动），装载返回带架构名与支持面的可读错 ⇒ ⇒ **失败长得像失败**。
+　❺ **ABI 版本握手分静态段与值段** —— 缺导出 ⇒ `MissingExport`；签名不对 ⇒ `BadSignature`；版本不符 ⇒ `UnsupportedVersion`（错里带 found／supported 两个数）；运行时不可用 ⇒ `RuntimeUnavailable`；装载前走 `check_exports`，实例化后走 `check_version` ⇒ ⇒ **业务入口在被版本不符拦下时根本不会被调用**。
+
+② **⚠ 真撞（三条）** ——
+　❶ **本刀改的 Cargo.toml 与主检出那处未提交改动是同一份文件** —— 主检出那处是本机 path 依赖的绝对路径改写（不是产品改动）⇒ ⇒ 本刀在隔离工作树里落，主检出那一处一字未碰 ⇒ ⇒ 但也因此：本地 master 暂落后，本地默认分支要等在飞面落定后快进。
+　❷ **契约早就写着，代码零命中** —— `docs/wasm-agent-abi.md` 早写明「每个镜像 MUST 导出 synapse_abi_version」⇒ ⇒ 规范写完不等于实现 ⇒ ⇒ 规范不会拒绝任何东西 ⇒ ⇒ 本刀补的是「代码里真的拒」。
+　❸ **32 位端编不出来是结构性的，不是配置问题** —— cranelift-codegen 0.137.3 只有 pulley_shared／riscv64／s390x／aarch64／x64 五个后端 ⇒ ⇒ 没有 arm32、没有 x86 32 位 ⇒ ⇒ 「多端兼容」在 wasm 一族的真实含义就是「64 位端都能跑，32 位端一律不行」。
+
+③ **⚠ 读数（分档，不许用低档冒充高档）** ——
+　❶ **判据级（跨仓 ABI 握手闸，真跑）** —— **11/11 EXIT=0**（含 R05 装载前接线、R06 值段接线、R07 按 target 裁剪、R08 feature 门、R09 不支持端是桩）｜自检 **11/11 枚变异被逮到**｜**负对照 0/11 EXIT=1**（对着本仓合线前的干净导出树）。
+　❷ **台账取号** —— 本条占 **U+3D47（㵇）**｜与父仓同一枚（同刀同号，与既有先例同形）｜落笔后官方 `--verify` 复查：命中源逐条查清全是本刀自己 ⇒ ⇒ **不改号**。
+　❸ **编译级／单测级 —— 未测到** —— 本机空闲内存 **1296 MB**（< 2 GiB 门槛）＋ 另有 3 个 cargo/rustc 进程在编 ⇒ ⇒ 按全局纪律挂起 ⇒ ⇒ 缺什么数据：一次 `cargo check --offline --lib -j 1`。
+　❹ **本仓既有闸面** —— 本仓没有 .mjs 闸 ⇒ ⇒ 它的判据面就是那把跨仓闸（判 R01–R09）⇒ ⇒ 零新增红。
+
+④ **⚠ 仍然欠着的（如实记）** ——
+　❶ 编译级与单测级未测到（同 ③❸）。
+　❷ CI 级未测到（推送之后远端才跑）。
+　❸ arm64 交叉编译读数未测到（缺 NDK `30.0.14904198` ＋ `rustup target add aarch64-linux-android` ＋ 一次串行交叉编译）。
+　❹ 真组件端到端未测到（缺一枚符合 ABI v1 的真组件被重编成 wasm32-wasip1）。
+　❺ **老镜像迁移策略未做** —— 存量已装的不兼容镜像是拒升级还是提示重装，本刀没定 ⇒ ⇒ 握手一上线，它们会被拒。
+　❻ **脑仓自己那笔 wasmtime 依赖仍未按 target 裁剪** ⇒ ⇒ 留作第二刀（等 armv7 的第二堵墙解掉，或真的需要 armv7 出货时）。
+
+⑤ **⚠ 圈码** —— 本条占 **U+3D47（㵇）**（synapse 那本）｜与父仓同一枚（同刀同号）｜落笔后官方 `--verify` 复查：命中源逐条查清全是本刀自己 ⇒ ⇒ **不改号**（故本条不需要「删除台账条目」那一行）。
 **Updated**: 2026-12-21 (㴰 **「synapse 三目录三分支盘点 —— 而这一刀真正的收获:**「**一棵工作树脏，不等于它有独有内容；一份副本老，不等于它是活件** —— 真判据只有两把尺：**逐字节**（那个 blob 在不在仓对象库里）＋ **逐行**（那一行是不是 master 已经更新过的那一行）」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-21 | authority=measured | scope=project | source=用户逐字（「synapse也有几个目录一起看看及时合并清理」）＋ 承家族事项「iBLOC 分支合入」 | 改动=**synapse**（**改** `AGENTS.md`（本条）｜**合** `feat/endbrain-ledger-20261220` → 合并提交 `5eae468`（台账条目 U+3CDA）｜**合** `feat/endbrain-r7-20261221` → 合并提交 `d9ffea2`（`src/tenant.rs` 一处**测试活标识符**改名，**产品行为零改动**））｜**真删** `C:\Projects\iBLOC\synapse-wt-android-tls-20261213`（孤儿副本，45,113,408 B ／ 1,816 文件）｜**清** 两棵已合工作树 ＋ 两条已合本地分支｜**未推远端** | 读数=见 ③ | status=active | supersedes=none
