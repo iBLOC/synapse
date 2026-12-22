@@ -1,3 +1,28 @@
+**Updated**: 2026-12-23 (㶗 **「synapse 这一刀把 wasmtime 从 50.0.3 一步上到 52.0.0 —— 而这一刀真正的收获:**「**跨主版本的真实成本不在 MSRV 地板，在『家族把兄弟仓按绝对路径钉死』这条隐形耦合**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-23 | authority=measured | scope=project | source=用户逐字「wasmtime 不是直接升级到52吗」 | 改动=**synapse**（改 `Cargo.toml`：wasmtime 声明 50→52 ＋ `rust-version` 1.97→1.98；改 `Cargo.lock`：wasmtime-family 整族重解到 52 世代）—— **产品源码零改动**（本仓只有清单与锁文件变动）｜未改任何既有闸的判据代码｜**主检出的在飞面一字未碰**（那处未提交的 Cargo.toml 是本机 path 依赖改写，不是产品改动） | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** —— 本条占 U+3D97（㶗）（与父仓同一枚：同刀同号）。
+　❶ **声明一步到 52** —— 用户逐字「wasmtime 不是直接升级到52吗」⇒ ⇒ 中间站 51.0.2 不做（对我方净破坏面为 0）⇒ ⇒ `wasmtime = { version = "50", optional = true }` → `"52"`（caret `^50` 到 51 就封顶 ⇒ ⇒ 不改声明，锁文件解析不到 52）。
+　❷ **target 裁剪表未改，且在 52 下仍然成立** —— cranelift-codegen 0.139.0（52 对应版）的 `src/isa/` 清单与 0.137.3 **逐字相同**（pulley_shared／riscv64／s390x／aarch64／x64，仍**没有** arm32、没有 x86 32 位）⇒ ⇒ 32 位端仍走 `LookupError::Unsupported` ⇒ ⇒ 裁剪表的存在理由原样成立 ⇒ ⇒ 只把同一条注释里的 cranelift 版本号改成实测的 0.139.0（**只改版本号，不改任何判据**）。
+　❸ **源码级破坏面命中 1 条，且是放宽** —— `Instance::get_memory` 的参数从 `impl AsContextMut` 改成 `impl AsContext` ⇒ ⇒ 本仓 `src/wasm/runtime.rs` 那两处调用点**一行未改**就编过 ⇒ ⇒ 源码 0 行改动。
+　❹ **`rust-version` 抬 1.97 → 1.98** —— wasmtime 52 的 MSRV 是 1.98 ⇒ ⇒ 声明 1.97 是假账；本机 1.100.1 不顶穿。
+
+② **⚠ 真撞** ——
+　❶ **resolver = "3" 的 MSRV 感知解析器会挡住升级** —— 本仓用 resolver 3 ⇒ ⇒ 在 `rust-version = "1.97"` 下解析器**不会**选 MSRV 1.98 的 wasmtime 52 ⇒ ⇒ 必须**先抬 MSRV 声明、再动锁文件**；顺序反了就解析不出 52。
+　❷ **家族把兄弟仓按绝对路径钉死** —— diencephalon／prefrontal／hippocampus-core／hippocampus-server 四本清单在**主检出**里都写着 `C:\Projects\iBLOC\synapse` 的绝对路径（committed 状态是相对路径，那几处绝对路径是别的刀的本机改写）⇒ ⇒ 脑仓要编 52，整条路径依赖链都得看见 52 的 synapse ⇒ ⇒ 本刀在 `C:\Projects\iBLOC\wt52\` 一个暂存根里摆齐三仓工作树 ＋ 兄弟仓的 detached 工作树（committed 状态的相对路径在暂存根里自然闭合）⇒ ⇒ 一个字的夹带都没有，也没碰任何主检出。
+　❸ **连带变更差点被当成「顺手升级」** —— `serde_json` 1.0.154→1.0.157 看着像无关漂移 ⇒ ⇒ 实读：要求它的是 **wasmtime v52.0.0 本身**（`serde_json = "^1.0.157"`）⇒ ⇒ 钉回旧版被 cargo 当场驳回；目录族、zstd 三件套、regalloc2、redox_users 同理 ⇒ ⇒ **零顺手升级**。
+
+③ **⚠ 读数（分档，不许用低档冒充高档）** ——
+　❶ **编译级** —— `cargo check --offline -j 1` **EXIT=0**（21m43s；增量复跑 EXIT=0，3.15s）｜既有 warning 数不变（本刀零新增 warning）｜`cargo tree -p wasmtime --offline --depth 0` ⇒ ⇒ **wasmtime v52.0.0**。
+　❷ **锁文件** —— wasmtime-family **37 个包**同组换代（13 个 cranelift 0.137.3→0.139.0；2 个 pulley 50.0.3→52.0.0；wasmtime 本体 ＋ environ ＋ 11 个 internal 50.0.3→52.0.0；9 个 wasm-tools 系 → 0.264.0）｜包级增删 **+3／−2**（总 493→494：加 directories 6.0.0／dirs-sys 0.5.0／option-ext 0.2.0，去 directories-next 2.0.0／dirs-sys-next 0.1.2）｜连带六组逐条有 wasmtime 52 的「required by」链。
+　❸ **产品源码零改动（diff 统计自证）** —— 本仓 `git diff --stat` 只碰 `Cargo.toml`（6 增 6 删）与 `Cargo.lock` ⇒ ⇒ `src/` **0 行**。
+　❹ **台账取号** —— 本条占 U+3D97（㶗）｜与父仓同一枚（同刀同号）｜落笔后官方 `--verify` 复查（家族根 274 本 AGENTS.md ＋ 本仓三面）：本枚命中源逐条查清**全是本刀自己** ⇒ ⇒ **零撞号、不改号**；负控＝水位那一枚 ⇒ ⇒ 字形 **15** ／ 串 **30** ✔。
+
+④ **⚠ 仍然欠着的（如实记）** ——
+　❶ **Ubuntu 机（现 rustc 1.97.0）编不过本仓** —— 声明抬到 1.98 之后那台机必须先升 1.100.x（家族另有那把刀在办）⇒ ⇒ 本刀只负责把声明改诚实。
+　❷ **真机端到端未测到**（本刀只到编译级）｜桌面端 wasmtime 20 老线未动（跨 32 个版本，另立刀）。
+　❸ **主检出的在飞面一字未碰** ⇒ ⇒ 本刀**只推远端、不动那个检出**；本地默认分支与远端的差距在报告里列清。
 **Updated**: 2026-12-21 (㵇 **「synapse 这一刀把 WASM 运行时按 target 裁剪、并且把 ABI 握手接进装载路径 —— 而这一刀真正的收获:**「**『多端兼容』的真实含义是「64 位端都能跑，32 位端一律不行」—— 把这件事从一条埋在 cargo 报错里的线索，变成一张表 ＋ 一条 build.rs 规则 ＋ 一个显式的桩**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-21 | authority=measured | scope=project | source=事项「iBLOC 分支合入」＋ 用户逐字「wasm 运行时迁入大脑需要多端兼容」＋「不兼容组件要明确拒绝，而不是静默少一个叶区」 | 改动=**synapse**（**合** `feat/wasm-runtime-target-gate-abi-20261221` → 合并提交 `1158517b`（双亲 `34028aa` ＋ `b32f7c0`）｜**新** `build.rs`（唯一 cfg 口径）｜**新** `src/wasm/abi.rs`（握手契约与四档错）｜**新** `src/wasm/runtime_stub.rs`（不支持端走桩）｜**新** `src/wasm/types.rs`｜改 `Cargo.toml`（wasmtime 按 target 裁剪 ＋ optional ＋ feature 门）｜改 `src/wasm/runtime.rs`／`instance.rs`／`host_http.rs`／`mod.rs` ＋ `src/lobe/wasm_runtime.rs`（装载前静态段 ＋ 实例化后值段））—— 未改任何产品版本号｜未删任何闸｜未改弱任何既有闸｜**主检出的在飞面一字未碰**（那处未提交的 Cargo.toml 是本机 path 依赖改写，不是产品改动） | 读数=见 ③ | status=active | supersedes=none
