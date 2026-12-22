@@ -83,10 +83,14 @@ pub fn check_exports(module: &wasmtime::Module) -> Result<(), AbiError> {
 
     match ext {
         ExternType::Func(f) => {
-            // ⚠ wasmtime 50 起 `params()/results()` 返回的是**迭代器**（不再是 `&[ValType]`）
-            //   ⇒ 这里先收成 Vec，后面的 slice 用法（is_empty/len/[0]/iter）才成立。
+            // ⚠ **wasmtime 50 的真 API**（本机 registry 实证 wasmtime-50.0.3 src/runtime/types.rs:2639／2662）：
+            //    `params()`／`results()` 返回的是 **impl ExactSizeIterator<Item = ValType>**
+            //    （不再是 wasmtime 49 时代的 `&[ValType]`）
+            //    ⇒ ⇒ 这里先**收成 Vec**，后面的 slice 用法（is_empty／len／[0]／iter）才成立。
             let params: Vec<ValType> = f.params().collect();
             let results: Vec<ValType> = f.results().collect();
+            // ⚠ wasmtime 50 的 `ValType` **不再实现 PartialEq**（types.rs:320 给了它自己的 `eq`）
+            //    ⇒ ⇒ 用那个固有方法比，不许写 `==`（在 wasmtime 50 下编不过）。
             if params.is_empty() && results.len() == 1 && ValType::eq(&results[0], &ValType::I32) {
                 return Ok(());
             }
