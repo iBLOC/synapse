@@ -17,6 +17,10 @@ pub mod stateless_skill;
 pub mod history;
 pub mod env_config;
 pub mod metrics;
+// ⚠️ **叶区频次观测面**（2026-12-22 第一刀 A 档·第一格）——
+//    「哪个叶区被叫了多少次」这一格今天零读数 ⇒ ⇒ 这一面补它。
+//    ⇒ ⇒ 零业务语义（只记不改）＋ 零新增依赖（只用 std::sync）。
+pub mod frequency;
 pub mod provider_set;
 pub mod service_registration;
 pub mod a2a_server;
